@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+
+# Android / Gradle (generated)
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+
+# OS
+.DS_Store
