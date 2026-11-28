@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ترجمەی کوردی</string>
+    <string name="start">دەستپێک</string>
+    <string name="settings">ڕێکخستنەکان</string>
+    <string name="btn_translate">ترجمە</string>
+    <string name="btn_overlay">دەستپێکی ئەپی سەر شاشە</string>
+    <string name="btn_clip">کلیپبۆرد</string>
+    <string name="btn_close">داخستن</string>
+    <string name="label_input">دەق بنووسە یان لە کلیپبۆرد کۆپی بکە</string>
+    <string name="empty">تکایە دەقێک بنووسە</string>
+    <string name="translate_failed">ترجمە سەرکەوتوو نەبوو — دووبارە بکەرەوە</string>
+    <string name="overlay_started">ئەپی سەر شاشە دەستی پێکرد</string>
+    <string name="overlay_running">ئەپی ترجمەی سەر شاشە چالاکە</string>
+</resources>

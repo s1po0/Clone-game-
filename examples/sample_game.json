@@ -1,0 +1,23 @@
+{
+  "ui": {
+    "start": "Start",
+    "settings": "Settings",
+    "inventory": "Inventory",
+    "pause": "Pause",
+    "save": "Save",
+    "load": "Load",
+    "exit": "Exit"
+  },
+  "combat": {
+    "attack": "Attack",
+    "defend": "Defend",
+    "health": "Health",
+    "enemy": "Enemy",
+    "you_died": "You died"
+  },
+  "dialogue": [
+    "Welcome to the village, traveler.",
+    "The evil king has stolen the sacred relic.",
+    "Will you help us recover it?"
+  ]
+}
