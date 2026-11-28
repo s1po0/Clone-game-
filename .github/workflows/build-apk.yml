@@ -63,7 +63,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tail -n 150 build.log > /tmp/err.txt
-          gh api -X POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" -f body=@/tmp/err.txt
+          python3 -c "import json; open('/tmp/payload.json','w').write(json.dumps({'body': open('/tmp/err.txt').read()}))"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" --input /tmp/payload.json
 
       - name: Upload APK
         if: success()

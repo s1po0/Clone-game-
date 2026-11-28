@@ -66,8 +66,9 @@ class TranslateService : Service() {
             y = 160
         }
 
-        overlayView = LayoutInflater.from(this).inflate(R.layout.overlay_bubble, null)
-        windowManager.addView(overlayView, params)
+        val view = LayoutInflater.from(this).inflate(R.layout.overlay_bubble, null)
+        overlayView = view
+        windowManager.addView(view, params)
 
         val input = overlayView!!.findViewById<EditText>(R.id.etInput)
         val output = overlayView!!.findViewById<TextView>(R.id.tvOutput)
