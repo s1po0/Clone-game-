@@ -5,9 +5,6 @@ on:
     branches: [ "arena/ba264c43-clone-game" ]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -45,30 +42,10 @@ jobs:
           unzip -q /tmp/gradle.zip -d /opt
           echo "/opt/gradle-8.4/bin" >> $GITHUB_PATH
 
-      - name: Build debug APK (with log)
-        run: |
-          set -o pipefail
-          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
-
-      - name: Upload build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-log
-          path: build.log
-
-      - name: Post build error to commit comment
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          grep -E "e: |: error:|what went wrong|BUILD FAILED" build.log | head -80 > /tmp/err.txt
-          if [ ! -s /tmp/err.txt ]; then tail -n 150 build.log > /tmp/err.txt; fi
-          python3 -c "import json; open('/tmp/payload.json','w').write(json.dumps({'body': open('/tmp/err.txt').read()}))"
-          gh api -X POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" --input /tmp/payload.json
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
 
       - name: Upload APK
-        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: kurdi-translate-apk
