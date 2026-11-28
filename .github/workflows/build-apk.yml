@@ -5,6 +5,9 @@ on:
     branches: [ "arena/ba264c43-clone-game" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -53,6 +56,14 @@ jobs:
         with:
           name: build-log
           path: build.log
+
+      - name: Post build error to commit comment
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tail -n 150 build.log > /tmp/err.txt
+          gh api -X POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" -f body=@/tmp/err.txt
 
       - name: Upload APK
         if: success()
