@@ -8,7 +8,9 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -81,7 +83,7 @@ class TranslateService : Service() {
             if (text.isBlank()) return@setOnClickListener
             Thread {
                 val result = KurdishTranslator.translate(text)
-                runOnUiThread {
+                Handler(Looper.getMainLooper()).post {
                     output.text = if (result.isBlank()) getString(R.string.translate_failed) else result
                 }
             }.start()
