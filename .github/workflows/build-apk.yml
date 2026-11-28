@@ -62,7 +62,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tail -n 150 build.log > /tmp/err.txt
+          grep -E "e: |: error:|what went wrong|BUILD FAILED" build.log | head -80 > /tmp/err.txt
+          if [ ! -s /tmp/err.txt ]; then tail -n 150 build.log > /tmp/err.txt; fi
           python3 -c "import json; open('/tmp/payload.json','w').write(json.dumps({'body': open('/tmp/err.txt').read()}))"
           gh api -X POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" --input /tmp/payload.json
 
