@@ -1,0 +1,11 @@
+# Large binary archives & built APK artifacts
+dropbox/
+releases/*.apk
+releases/*.idsig
+
+# Temporary analysis & build artifacts
+*.db
+*.jks
+*.keystore
+__pycache__/
+*.pyc
