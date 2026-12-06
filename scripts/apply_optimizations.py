@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-Applies all Samsung Galaxy S23 Ultra & GTA V Mobile optimizations cleanly and
-idempotently to a decoded apktool 2.9.3 tree (/tmp/apk293).
+Applies all Samsung Galaxy S23 Ultra v2 optimizations (Native Vulkan AMD FSR 1.0
+EASU+RCAS, 2x Motion-Compensated Frame Generation, Adreno 740 KGSL GPU Turbo,
+UFS 4.0 Shader Cache, and zero-overhead CPU scheduling) cleanly and idempotently
+to a decoded apktool 2.9.3 tree (/tmp/apk293).
 """
 import os
 import shutil
@@ -25,18 +27,19 @@ def replace_once(path: str, old: str, new: str, label: str) -> None:
 
 
 def main() -> None:
-    # Always start from a fresh decode of /tmp/orig.apk if already patched so runs are 100% reproducible
-    marker = os.path.join(APK_DIR, ".s23u_patched")
-    if os.path.exists(marker) or not os.path.exists(os.path.join(APK_DIR, "AndroidManifest.xml")):
+    # Always start from a fresh decode of /tmp/orig.apk so runs are 100% reproducible
+    if os.path.exists("/tmp/orig.apk"):
         import jdk4py
         apktool_jar = "/tmp/tools/signers/postar-apktool-node-0.3.4.tgz/package/lib/apktool.jar"
         print("Re-decoding clean /tmp/orig.apk ->", APK_DIR)
+        if os.path.exists(APK_DIR):
+            shutil.rmtree(APK_DIR)
         subprocess.run(
-            [str(jdk4py.JAVA), "-jar", apktool_jar, "d", "-f", "/tmp/orig.apk", "-o", APK_DIR],
+            [str(jdk4py.JAVA), "-Xmx3g", "-jar", apktool_jar, "d", "-f", "-p", "/tmp/apkfw", "/tmp/orig.apk", "-o", APK_DIR],
             check=True,
         )
 
-    # 1. Build & install native ARM64 hardware optimizer library (libs23ultra_opt.so)
+    # 1. Build & install native ARM64 Vulkan FSR 1.0 + 2x Motion FrameGen library (libs23ultra_opt.so)
     subprocess.run(
         [sys.executable, os.path.join(REPO_ROOT, "scripts", "build_native.py"),
          os.path.join(APK_DIR, "lib", "arm64-v8a", "libs23ultra_opt.so")],
@@ -52,12 +55,12 @@ def main() -> None:
     # 3. Install S23UltraOptimizer smali classes
     smali_src_dir = os.path.join(REPO_ROOT, "src", "smali", "com", "thegwchr", "fuzzy")
     smali_dst_dir = os.path.join(APK_DIR, "smali", "com", "thegwchr", "fuzzy")
-    for fname in os.listdir(smali_src_dir):
+    for fname in sorted(os.listdir(smali_src_dir)):
         if fname.endswith(".smali"):
             shutil.copyfile(os.path.join(smali_src_dir, fname), os.path.join(smali_dst_dir, fname))
             print(f"  [OK] Installed smali/{fname}")
 
-    # 4. Patch apktool.yml: keep libs23ultra_opt.so uncompressed for direct mmap (extractNativeLibs=false)
+    # 4. Patch apktool.yml: keep libs23ultra_opt.so uncompressed for direct 16KB mmap (extractNativeLibs=false)
     replace_once(
         os.path.join(APK_DIR, "apktool.yml"),
         "- lib/arm64-v8a/libshv.so",
@@ -66,9 +69,8 @@ def main() -> None:
     )
 
     # 5. Patch AndroidManifest.xml:
-    #    - debuggable="false" (release ART JIT/AOT performance)
+    #    - debuggable="false" (release ART JIT/AOT + zero Vulkan debug overhead)
     #    - gameModeConfig="@xml/game_mode_config" (Samsung Game Booster / Android Game Mode)
-    #    - BhaiMenuService foregroundServiceType="specialUse" (fix Android 14-16 FGS crash)
     #    - Register com.openiv.gtavloader.MainActivity (Mod Tools & 100% Save Installer)
     manifest_path = os.path.join(APK_DIR, "AndroidManifest.xml")
     replace_once(
@@ -89,7 +91,7 @@ def main() -> None:
     # 6. Patch LauncherActivity.smali
     launcher_smali = os.path.join(APK_DIR, "smali", "com", "thegwchr", "fuzzy", "LauncherActivity.smali")
 
-    # 6a. Remove forced MANAGE_OVERLAY_PERMISSION redirect on app launch + initialize S23UltraOptimizer
+    # 6a. Remove forced MANAGE_OVERLAY_PERMISSION redirect on app launch + initialize S23UltraOptimizer v2
     replace_once(
         launcher_smali,
         """    invoke-super {p0, p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
@@ -115,10 +117,10 @@ def main() -> None:
     invoke-static {p0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->initLauncher(Lcom/thegwchr/fuzzy/LauncherActivity;)V
 
     invoke-static {p0}, Lcom/thegwchr/fuzzy/UiSounds;->init(Landroid/content/Context;)V""",
-        "LauncherActivity.onCreate: remove overlay permission hijack + initLauncher",
+        "LauncherActivity.onCreate: remove overlay permission hijack + initLauncher v2",
     )
 
-    # 6b. Unlock High / Very High textures on 8GB RAM Galaxy S23 Ultra (lower lowRam threshold 9.96GB -> 5.80GB)
+    # 6b. Unlock High / Very High textures on 8GB RAM Galaxy S23 Ultra (lower lowRam threshold 9.96GB -> 5.40GB)
     replace_once(
         launcher_smali,
         "    const-wide v4, 0x251c00000L",
@@ -284,7 +286,29 @@ def main() -> None:
         "LauncherActivity.buildSettingsPanel: add 40 FPS 120Hz Cinema option",
     )
 
-    # 6e. Populate S23 Ultra & Mobile Controls rows at end of buildSettingsPanel()
+    # 6d2. Inject AMD FSR 1.0 & 2x Frame Generation rows directly below Target FPS at the top of Settings
+    replace_once(
+        launcher_smali,
+        """    const-string v8, "fpsTarget"
+
+    invoke-direct {v0, v2, v8, v3, v6}, Lcom/thegwchr/fuzzy/LauncherActivity;->settingRow(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
+
+    move-result-object v2
+
+    invoke-virtual {v1, v2}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V""",
+        """    const-string v8, "fpsTarget"
+
+    invoke-direct {v0, v2, v8, v3, v6}, Lcom/thegwchr/fuzzy/LauncherActivity;->settingRow(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
+
+    move-result-object v2
+
+    invoke-virtual {v1, v2}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    invoke-static {v0, v1}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->populateDisplayUpscalingRows(Lcom/thegwchr/fuzzy/LauncherActivity;Landroid/widget/LinearLayout;)V""",
+        "LauncherActivity.buildSettingsPanel: inject AMD FSR 1.0 & Frame Generation rows",
+    )
+
+    # 6e. Populate S23 Ultra & Mobile Controls rows at end of buildSettingsPanel() + bridge helpers
     replace_once(
         launcher_smali,
         """    :cond_7
@@ -300,7 +324,7 @@ def main() -> None:
     return-object v1
 .end method
 
-.method addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
+.method public addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
     .locals 0
 
     invoke-direct {p0, p2, p3, p4, p5}, Lcom/thegwchr/fuzzy/LauncherActivity;->settingRow(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
@@ -312,7 +336,7 @@ def main() -> None:
     return-object p2
 .end method
 
-.method addActionRow(Landroid/widget/LinearLayout;Ljava/lang/String;Landroid/view/View$OnClickListener;)Lcom/thegwchr/fuzzy/GtaFrontend$Row;
+.method public addActionRow(Landroid/widget/LinearLayout;Ljava/lang/String;Landroid/view/View$OnClickListener;)Lcom/thegwchr/fuzzy/GtaFrontend$Row;
     .locals 3
 
     new-instance v0, Lcom/thegwchr/fuzzy/GtaFrontend$Row;
@@ -346,7 +370,7 @@ def main() -> None:
     return-object v0
 .end method
 
-.method rebuildSettingsPanelInPlace()V
+.method public rebuildSettingsPanelInPlace()V
     .locals 3
 
     iget-object v0, p0, Lcom/thegwchr/fuzzy/LauncherActivity;->settingsPanel:Landroid/widget/LinearLayout;
@@ -397,7 +421,7 @@ def main() -> None:
         "LauncherActivity: populateSettings + bridge helpers",
     )
 
-    # 6f. Hook describeSetting() for custom S23 Ultra row descriptions
+    # 6f. Hook settingDescription() for custom S23 Ultra & FSR/FrameGen descriptions
     replace_once(
         launcher_smali,
         """    :cond_2
@@ -417,54 +441,37 @@ def main() -> None:
     const/4 p1, -0x1
 
     invoke-virtual {p0}, Ljava/lang/String;->hashCode()I""",
-        "LauncherActivity.describeSetting: add S23 Ultra option descriptions",
+        "LauncherActivity.settingDescription: add FSR/FrameGen & S23 Ultra descriptions",
     )
 
-    # 6g. Pass -vkDiagAllowShadowMerge in settingsArgs() even on standard release package
+    # 6g. Scale internal -width= / -height= by active FSR 1.0 preset while recording target swapchain size
     replace_once(
         launcher_smali,
-        """    invoke-direct {v0}, Lcom/thegwchr/fuzzy/LauncherActivity;->isBankRelease()Z
+        """    invoke-direct {v0}, Lcom/thegwchr/fuzzy/LauncherActivity;->defaultResolution()Ljava/lang/String;
 
-    move-result v1
+    move-result-object v3
 
-    if-eqz v1, :cond_10""",
-        """    invoke-direct {v0}, Lcom/thegwchr/fuzzy/LauncherActivity;->isBankRelease()Z
+    :cond_0
+    invoke-virtual {v3}, Ljava/lang/String;->isEmpty()Z""",
+        """    invoke-direct {v0}, Lcom/thegwchr/fuzzy/LauncherActivity;->defaultResolution()Ljava/lang/String;
 
-    move-result v1
+    move-result-object v3
 
-    if-nez v1, :cond_s23_bank
+    :cond_0
+    invoke-static {v0, v3}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->resolveLaunchResolution(Lcom/thegwchr/fuzzy/LauncherActivity;Ljava/lang/String;)Ljava/lang/String;
 
-    iget-object v1, v0, Lcom/thegwchr/fuzzy/LauncherActivity;->prefs:Landroid/content/SharedPreferences;
+    move-result-object v3
 
-    const-string v3, "vkDiagAllowShadowMerge"
-
-    invoke-interface {v1, v3, v5}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object v1
-
-    const-string v3, "1"
-
-    invoke-virtual {v3, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_10
-
-    const-string v1, " -vkDiagAllowShadowMerge"
-
-    invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    goto :goto_s23_done
-
-    :cond_s23_bank""",
-        "LauncherActivity.settingsArgs: unlock -vkDiagAllowShadowMerge for Adreno 740",
+    invoke-virtual {v3}, Ljava/lang/String;->isEmpty()Z""",
+        "LauncherActivity.settingsArgs: scale internal render resolution for AMD FSR 1.0",
     )
+
+    # 6h. Synchronize cross-process s23u_runtime.bin right before game launch
     replace_once(
         launcher_smali,
         """    :cond_10
     invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;""",
         """    :cond_10
-    :goto_s23_done
     invoke-static {v0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->syncRuntimeConfig(Landroid/content/Context;)V
 
     invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;""",
@@ -550,12 +557,25 @@ def main() -> None:
     )
 
     # 9. Patch GTAVNativeActivity.smali:
-    #    - Direct UFS 4.0 shader cache before super.onCreate
+    #    - 2x LTPO Display.Mode refresh rate scaling in applyRefreshRate(F) when Frame Generation is ON
+    #    - Direct UFS 4.0 shader cache + libfzvulkan.so FSR 1.0 & FrameGen hooks before super.onCreate
     #    - Zero-overhead conditional OpenIV loading (skip libopeniv.so when game/mods is empty)
     #    - Optional Trainer loading (no forced overlay permission screen; load libshv + BhaiMenuService only when enabled)
-    #    - Adreno 740 KGSL GPU Boost & SM8550-AC Smart Cluster Affinity in onResume / onPause / onDestroy
-    #    - LTPO Dynamic AMOLED 2X Surface.setFrameRate in surfaceCreated
+    #    - Real Adreno 740 KGSL GPU Turbo in onResume / onPause / onDestroy (zero background /proc polling!)
     native_smali = os.path.join(APK_DIR, "smali", "com", "thegwchr", "fuzzy", "GTAVNativeActivity.smali")
+
+    replace_once(
+        native_smali,
+        """\.method private applyRefreshRate(F)V
+    .locals 8"""[1:],
+        """.method private applyRefreshRate(F)V
+    .locals 8
+
+    invoke-static {p1}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->adjustTargetRefreshRate(F)F
+
+    move-result p1""",
+        "GTAVNativeActivity.applyRefreshRate: 2x Hz cadence when Frame Generation is active",
+    )
 
     replace_once(
         native_smali,
@@ -601,7 +621,7 @@ def main() -> None:
 
     :goto_5
     invoke-super {p0, p1}, Landroid/app/NativeActivity;->onCreate(Landroid/os/Bundle;)V""",
-        "GTAVNativeActivity.onCreate: UFS 4.0 shader cache + smart OpenIV bypass",
+        "GTAVNativeActivity.onCreate: UFS 4.0 shader cache + Vulkan FSR 1.0 / FrameGen hook + smart OpenIV bypass",
     )
 
     replace_once(
@@ -653,7 +673,7 @@ def main() -> None:
     invoke-static {p0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->onGameCreateAfterSuper(Landroid/app/Activity;)V
 
     return-void""",
-        "GTAVNativeActivity.onCreate: ADPF session + optional Trainer overlay",
+        "GTAVNativeActivity.onCreate: optional Trainer overlay",
     )
 
     replace_once(
@@ -666,7 +686,7 @@ def main() -> None:
     invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->onGameDestroy()V
 
     invoke-super {p0}, Landroid/app/NativeActivity;->onDestroy()V""",
-        "GTAVNativeActivity.onDestroy: release GPU boost + ADPF session",
+        "GTAVNativeActivity.onDestroy: release Adreno 740 GPU boost",
     )
 
     replace_once(
@@ -679,7 +699,7 @@ def main() -> None:
     invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->onGamePause()V
 
     invoke-static {}, Lcom/thegwchr/fuzzy/NSAutoPause;->start()V""",
-        "GTAVNativeActivity.onPause: release Adreno GPU boost in background",
+        "GTAVNativeActivity.onPause: release Adreno 740 GPU boost in background",
     )
 
     replace_once(
@@ -696,27 +716,8 @@ def main() -> None:
     const/4 v0, 0x1
 
     invoke-static {v0}, Lcom/openiv/gtavloader/BhaiMenuService;->setGameVisible(Z)V""",
-        "GTAVNativeActivity.onResume: engage Adreno GPU boost + smart affinity",
+        "GTAVNativeActivity.onResume: engage Adreno 740 KGSL GPU turbo",
     )
-
-    # Override surfaceCreated(SurfaceHolder) for S23 Ultra LTPO Surface.setFrameRate
-    with open(native_smali, "r", encoding="utf-8") as f:
-        ntxt = f.read()
-    if "method public surfaceCreated(" not in ntxt:
-        ntxt += """
-.method public surfaceCreated(Landroid/view/SurfaceHolder;)V
-    .locals 0
-
-    invoke-super {p0, p1}, Landroid/app/NativeActivity;->surfaceCreated(Landroid/view/SurfaceHolder;)V
-
-    invoke-static {p0, p1}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->onSurfaceCreated(Landroid/app/Activity;Landroid/view/SurfaceHolder;)V
-
-    return-void
-.end method
-"""
-        with open(native_smali, "w", encoding="utf-8") as f:
-            f.write(ntxt)
-        print("  [OK] GTAVNativeActivity.surfaceCreated: LTPO Surface.setFrameRate hook")
 
     # 10. Patch NSAutoPause.smali: respect Background Multitask Keep-Alive setting instead of killing after 50s
     replace_once(
@@ -779,7 +780,7 @@ def main() -> None:
         "NSApplication: clean English save import toast",
     )
     replace_once(
-        os.path.join(APK_DIR, "smali", "com", "thegwchr", "fuzzy", "NSApplication.smali"),
+        os.path.join(APK_DIR, "smali", "com", "thegwchr/fuzzy".replace("/", os.sep), "NSApplication.smali"),
         """    :catch_0
     move-exception v0
 
@@ -843,9 +844,9 @@ def main() -> None:
         "ExitClick.onClick: return cleanly to Launcher without killing process",
     )
 
-    with open(marker, "w", encoding="utf-8") as f:
-        f.write("patched\n")
-    print("All optimizations applied cleanly to", APK_DIR)
+    with open(os.path.join(APK_DIR, ".s23u_patched"), "w", encoding="utf-8") as f:
+        f.write("patched-v2\n")
+    print("All v2 optimizations (Vulkan FSR 1.0 + 2x Motion FrameGen + Adreno 740 Turbo) applied cleanly to", APK_DIR)
 
 
 if __name__ == "__main__":

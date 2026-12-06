@@ -118,7 +118,7 @@ def main() -> None:
     print("=== [2/5] Building APK with apktool 2.9.3 ===")
     if os.path.exists(RAW_APK):
         os.remove(RAW_APK)
-    subprocess.run([java, "-Xmx3g", "-jar", APKTOOL_JAR, "b", APK_DIR, "-o", RAW_APK], check=True)
+    subprocess.run([java, "-Xmx3g", "-jar", APKTOOL_JAR, "b", "-p", "/tmp/apkfw", APK_DIR, "-o", RAW_APK], check=True)
 
     print("=== [3/5] Aligning uncompressed .so to 16KB & resources.arsc to 4B ===")
     align_apk_16k(RAW_APK, ALIGNED_APK)

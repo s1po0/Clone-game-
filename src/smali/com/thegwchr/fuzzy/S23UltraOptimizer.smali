@@ -4,23 +4,25 @@
 
 
 # static fields
-.field private static volatile sAdpfSession:Landroid/os/PerformanceHintManager$Session;
-
 .field private static volatile sBgTimeoutMs:I
 
-.field private static volatile sFpsTarget:I
+.field private static volatile sFrameGenMode:I
+
+.field private static volatile sFsrMode:I
+
+.field private static volatile sFsrSharpness:F
 
 .field private static volatile sGpuBoost:Z
 
-.field private static volatile sHwFlags:I
-
-.field private static volatile sLtpoSync:Z
+.field private static volatile sIsS23Ultra:Z
 
 .field private static volatile sNativeLoaded:Z
 
 .field private static volatile sOpenIvMode:I
 
-.field private static volatile sSmartAffinity:Z
+.field private static volatile sTargetOutH:I
+
+.field private static volatile sTargetOutW:I
 
 .field private static volatile sTrainer:Z
 
@@ -31,23 +33,21 @@
 .method static constructor <clinit>()V
     .locals 2
 
-    const/4 v0, -0x1
-
-    sput v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sHwFlags:I
-
     const/4 v0, 0x1
 
     sput-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sUfsCache:Z
 
-    sput-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sSmartAffinity:Z
+    const/4 v1, 0x2
 
-    sput-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sLtpoSync:Z
+    sput v1, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFsrMode:I
 
-    const/16 v1, 0x3c
+    const/high16 v1, 0x3f400000    # 0.75f
 
-    sput v1, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFpsTarget:I
+    sput v1, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFsrSharpness:F
 
     const/4 v1, 0x0
+
+    sput v1, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFrameGenMode:I
 
     sput v1, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sBgTimeoutMs:I
 
@@ -79,118 +79,18 @@
     return-void
 .end method
 
-.method private static native nativeApplySurfaceFrameRate(Landroid/view/Surface;F)V
+.method private static native nativeConfigureFsrAndFrameGen(IFIII)V
 .end method
 
-.method private static native nativeCollectCriticalTids()[I
+.method private static native nativeEarlyInit(Ljava/lang/String;Ljava/lang/String;)Z
 .end method
 
-.method private static native nativeDetectHardware()I
-.end method
-
-.method private static native nativeGetHardwareLabel()Ljava/lang/String;
-.end method
-
-.method private static native nativeOnGameState(ZZ)V
-.end method
-
-.method private static native nativePrepareUfsShaderCache(Ljava/lang/String;Ljava/lang/String;Z)Ljava/lang/String;
-.end method
-
-.method private static native nativeSetAdrenoTurbo(Z)Z
-.end method
-
-.method public static getHwFlags()I
-    .locals 3
-
-    sget v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sHwFlags:I
-
-    if-ltz v0, :cond_0
-
-    return v0
-
-    :cond_0
-    const/4 v0, 0x0
-
-    sget-boolean v1, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sNativeLoaded:Z
-
-    if-eqz v1, :cond_1
-
-    :try_start_0
-    invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeDetectHardware()I
-
-    move-result v0
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    goto :goto_0
-
-    :catchall_0
-    const/4 v0, 0x0
-
-    :cond_1
-    :goto_0
-    sget-object v1, Landroid/os/Build;->MODEL:Ljava/lang/String;
-
-    if-eqz v1, :cond_2
-
-    const-string v2, "SM-S918"
-
-    invoke-virtual {v1, v2}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_2
-
-    or-int/lit8 v0, v0, 0xf
-
-    :cond_2
-    invoke-static {}, Ljava/lang/Runtime;->getRuntime()Ljava/lang/Runtime;
-
-    move-result-object v1
-
-    invoke-virtual {v1}, Ljava/lang/Runtime;->availableProcessors()I
-
-    move-result v1
-
-    const/16 v2, 0x8
-
-    if-lt v1, v2, :cond_3
-
-    or-int/lit8 v0, v0, 0x8
-
-    :cond_3
-    sput v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sHwFlags:I
-
-    return v0
+.method private static native nativeSetAdrenoTurbo(Z)V
 .end method
 
 .method public static getHardwareSummary()Ljava/lang/String;
     .locals 2
 
-    sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sNativeLoaded:Z
-
-    if-eqz v0, :cond_0
-
-    :try_start_0
-    invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeGetHardwareLabel()Ljava/lang/String;
-
-    move-result-object v0
-
-    if-eqz v0, :cond_0
-
-    invoke-virtual {v0}, Ljava/lang/String;->isEmpty()Z
-
-    move-result v1
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    if-nez v1, :cond_0
-
-    return-object v0
-
-    :catchall_0
-    :cond_0
     new-instance v0, Ljava/lang/StringBuilder;
 
     invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
@@ -199,7 +99,7 @@
 
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    const-string v1, " \u2022 ARM64 Vulkan"
+    const-string v1, " \u2022 Vulkan FSR 1.0 (EASU+RCAS) + 2x Motion FrameGen"
 
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
@@ -208,6 +108,123 @@
     move-result-object v0
 
     return-object v0
+.end method
+
+.method public static parseFsrMode(Ljava/lang/String;)I
+    .locals 2
+
+    const/4 v0, 0x2
+
+    if-nez p0, :cond_0
+
+    return v0
+
+    :cond_0
+    const-string v1, "off"
+
+    invoke-virtual {v1, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_1
+
+    const/4 p0, 0x0
+
+    return p0
+
+    :cond_1
+    const-string v1, "ultra_q"
+
+    invoke-virtual {v1, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_2
+
+    const/4 p0, 0x1
+
+    return p0
+
+    :cond_2
+    const-string v1, "balanced"
+
+    invoke-virtual {v1, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_3
+
+    const/4 p0, 0x3
+
+    return p0
+
+    :cond_3
+    const-string v1, "perf"
+
+    invoke-virtual {v1, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result p0
+
+    if-eqz p0, :cond_4
+
+    const/4 p0, 0x4
+
+    return p0
+
+    :cond_4
+    return v0
+.end method
+
+.method public static parseRcasSharpness(Ljava/lang/String;)F
+    .locals 2
+
+    const/high16 v0, 0x3f400000    # 0.75f
+
+    if-nez p0, :cond_0
+
+    return v0
+
+    :cond_0
+    const-string v1, "low"
+
+    invoke-virtual {v1, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_1
+
+    const v0, 0x3e99999a    # 0.30f
+
+    return v0
+
+    :cond_1
+    const-string v1, "med"
+
+    invoke-virtual {v1, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_2
+
+    const v0, 0x3f0ccccd    # 0.55f
+
+    return v0
+
+    :cond_2
+    const-string v1, "ultra"
+
+    invoke-virtual {v1, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result p0
+
+    if-eqz p0, :cond_3
+
+    const v0, 0x3f6b851f    # 0.92f
+
+    return v0
+
+    :cond_3
+    return v0
 .end method
 
 .method public static computeScaledRes(Landroid/app/Activity;II)Ljava/lang/String;
@@ -235,8 +252,6 @@
 
     move-result p0
 
-    and-int/lit8 p0, p0, -0x2
-
     iget v1, v0, Landroid/graphics/Point;->x:I
 
     iget v0, v0, Landroid/graphics/Point;->y:I
@@ -245,11 +260,25 @@
 
     move-result v0
 
+    # Cap preset base to FHD+ (2340x1080) even if OneUI WQHD+ (3088x1440) is active
+    const/16 v1, 0x924
+
+    if-le p0, v1, :cond_0
+
+    mul-int/2addr v0, v1
+
+    div-int/2addr v0, p0
+
+    move p0, v1
+
+    :cond_0
+    and-int/lit8 p0, p0, -0x2
+
     and-int/lit8 v0, v0, -0x2
 
-    if-lez p0, :cond_0
+    if-lez p0, :cond_1
 
-    if-lez v0, :cond_0
+    if-lez v0, :cond_1
 
     mul-int/2addr p0, p1
 
@@ -281,10 +310,198 @@
 
     return-object p0
 
-    :cond_0
+    :cond_1
     const-string p0, ""
 
     return-object p0
+.end method
+
+.method public static resolveLaunchResolution(Lcom/thegwchr/fuzzy/LauncherActivity;Ljava/lang/String;)Ljava/lang/String;
+    .locals 7
+
+    if-eqz p1, :cond_7
+
+    invoke-virtual {p1}, Ljava/lang/String;->isEmpty()Z
+
+    move-result v0
+
+    if-eqz v0, :cond_0
+
+    goto/16 :goto_3
+
+    :cond_0
+    :try_start_0
+    const-string v0, "x"
+
+    invoke-virtual {p1, v0}, Ljava/lang/String;->split(Ljava/lang/String;)[Ljava/lang/String;
+
+    move-result-object v0
+
+    array-length v1, v0
+
+    const/4 v2, 0x2
+
+    if-ge v1, v2, :cond_1
+
+    return-object p1
+
+    :cond_1
+    const/4 v1, 0x0
+
+    aget-object v3, v0, v1
+
+    invoke-static {v3}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+
+    move-result v3
+
+    const/4 v4, 0x1
+
+    aget-object v0, v0, v4
+
+    invoke-static {v0}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+
+    move-result v0
+
+    and-int/lit8 v3, v3, -0x2
+
+    and-int/lit8 v0, v0, -0x2
+
+    sput v3, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTargetOutW:I
+
+    sput v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTargetOutH:I
+
+    const-string v5, "launcher"
+
+    invoke-virtual {p0, v5, v1}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+
+    move-result-object p0
+
+    const-string v1, "s23_fsr_mode"
+
+    const-string v5, "quality"
+
+    invoke-interface {p0, v1, v5}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object p0
+
+    invoke-static {p0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->parseFsrMode(Ljava/lang/String;)I
+
+    move-result p0
+
+    if-gtz p0, :cond_2
+
+    return-object p1
+
+    :cond_2
+    # Scale internal render resolution down according to FSR 1.0 preset
+    const/16 v1, 0xa
+
+    if-ne p0, v4, :cond_3
+
+    # Ultra Quality: 1.30x (10 / 13)
+    const/16 v5, 0xd
+
+    goto :goto_0
+
+    :cond_3
+    if-ne p0, v2, :cond_4
+
+    # Quality: 1.50x (2 / 3)
+    const/4 v1, 0x2
+
+    const/4 v5, 0x3
+
+    goto :goto_0
+
+    :cond_4
+    const/4 v6, 0x3
+
+    if-ne p0, v6, :cond_5
+
+    # Balanced: 1.70x (10 / 17)
+    const/16 v5, 0x11
+
+    goto :goto_0
+
+    :cond_5
+    # Performance: 2.00x (1 / 2)
+    const/4 v1, 0x1
+
+    const/4 v5, 0x2
+
+    :goto_0
+    mul-int v6, v3, v1
+
+    div-int/2addr v6, v5
+
+    and-int/lit8 v6, v6, -0x2
+
+    mul-int/2addr v0, v1
+
+    div-int/2addr v0, v5
+
+    and-int/lit8 v0, v0, -0x2
+
+    const/16 p0, 0x280
+
+    if-ge v6, p0, :cond_6
+
+    move v6, p0
+
+    const/16 v0, 0x168
+
+    :cond_6
+    new-instance p0, Ljava/lang/StringBuilder;
+
+    invoke-direct {p0}, Ljava/lang/StringBuilder;-><init>()V
+
+    invoke-virtual {p0, v6}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v1, "x"
+
+    invoke-virtual {p0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {p0, v0}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    invoke-virtual {p0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object p0
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    return-object p0
+
+    :catchall_0
+    :cond_7
+    :goto_3
+    return-object p1
+.end method
+
+.method public static adjustTargetRefreshRate(F)F
+    .locals 2
+
+    sget v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFrameGenMode:I
+
+    if-lez v0, :cond_0
+
+    const/4 v0, 0x0
+
+    cmpl-float v0, p0, v0
+
+    if-lez v0, :cond_0
+
+    const/high16 v0, 0x42820000    # 65.0f
+
+    cmpg-float v0, p0, v0
+
+    if-gtz v0, :cond_0
+
+    const/high16 v0, 0x40000000    # 2.0f
+
+    mul-float/2addr p0, v0
+
+    :cond_0
+    return p0
 .end method
 
 .method public static syncHdrFile(Landroid/content/Context;Z)V
@@ -333,7 +550,7 @@
 .end method
 
 .method public static syncRuntimeConfig(Landroid/content/Context;)V
-    .locals 11
+    .locals 7
 
     const-string v0, "launcher"
 
@@ -343,196 +560,165 @@
 
     move-result-object v0
 
-    const-string v2, "s23_gpu_boost"
+    const-string v2, "s23_fsr_mode"
 
-    const-string v3, ""
+    const-string v3, "quality"
 
     invoke-interface {v0, v2, v3}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v2
 
-    const-string v4, "1"
+    invoke-static {v2}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->parseFsrMode(Ljava/lang/String;)I
+
+    move-result v2
+
+    sput v2, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFsrMode:I
+
+    const-string v2, "s23_fsr_sharp"
+
+    const-string v3, "high"
+
+    invoke-interface {v0, v2, v3}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v2}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->parseRcasSharpness(Ljava/lang/String;)F
+
+    move-result v2
+
+    sput v2, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFsrSharpness:F
+
+    const-string v2, "s23_frame_gen"
+
+    const-string v3, "off"
+
+    invoke-interface {v0, v2, v3}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    const-string v4, "2x"
 
     invoke-virtual {v4, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
     move-result v2
 
-    const-string v5, "s23_ufs_cache"
+    sput v2, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFrameGenMode:I
 
-    invoke-interface {v0, v5, v4}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    const-string v2, "s23_gpu_boost"
 
-    move-result-object v5
+    const-string v4, "1"
 
-    invoke-virtual {v4, v5}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    invoke-interface {v0, v2, v4}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-virtual {v4, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v2
+
+    sput-boolean v2, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sGpuBoost:Z
+
+    const-string v2, "s23_ufs_cache"
+
+    invoke-interface {v0, v2, v4}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-virtual {v4, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v2
+
+    sput-boolean v2, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sUfsCache:Z
+
+    const-string v2, "s23_openiv"
+
+    const-string v5, "auto"
+
+    invoke-interface {v0, v2, v5}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    const-string v5, "on"
+
+    invoke-virtual {v5, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
     move-result v5
 
-    const-string v6, "s23_smart_cpu"
+    const/4 v6, 0x2
 
-    invoke-interface {v0, v6, v4}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    if-eqz v5, :cond_0
 
-    move-result-object v6
-
-    invoke-virtual {v4, v6}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v6
-
-    const-string v7, "s23_openiv"
-
-    const-string v8, "auto"
-
-    invoke-interface {v0, v7, v8}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object v7
-
-    const-string v8, "on"
-
-    invoke-virtual {v8, v7}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v8
-
-    const/4 v9, 0x2
-
-    if-eqz v8, :cond_0
-
-    const/4 v7, 0x1
+    const/4 v2, 0x1
 
     goto :goto_0
 
     :cond_0
-    const-string v8, "off"
+    invoke-virtual {v3, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
-    invoke-virtual {v8, v7}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v2
 
-    move-result v7
+    if-eqz v2, :cond_1
 
-    if-eqz v7, :cond_1
-
-    move v7, v9
+    move v2, v6
 
     goto :goto_0
 
     :cond_1
-    move v7, v1
+    move v2, v1
 
     :goto_0
-    const-string v8, "s23_trainer"
+    sput v2, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sOpenIvMode:I
 
-    invoke-interface {v0, v8, v3}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    const-string v3, "s23_trainer"
 
-    move-result-object v8
+    const-string v5, ""
 
-    invoke-virtual {v4, v8}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v8
-
-    const-string v10, "s23_ltpo"
-
-    invoke-interface {v0, v10, v4}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object v10
-
-    invoke-virtual {v4, v10}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v4
-
-    const-string v10, "fpsTarget"
-
-    invoke-interface {v0, v10, v3}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-interface {v0, v3, v5}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v3
 
-    const-string v10, "off"
+    invoke-virtual {v4, v3}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
-    invoke-virtual {v10, v3}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v3
 
-    move-result v10
+    sput-boolean v3, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTrainer:Z
 
-    if-eqz v10, :cond_2
+    const-string v3, "s23_bg_keep"
 
-    move v3, v1
+    const-string v4, "keep"
+
+    invoke-interface {v0, v3, v4}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v0
+
+    const-string v3, "1m"
+
+    invoke-virtual {v3, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v3
+
+    if-eqz v3, :cond_2
+
+    const v1, 0xea60
 
     goto :goto_1
 
     :cond_2
-    invoke-virtual {v3}, Ljava/lang/String;->isEmpty()Z
+    const-string v3, "5m"
 
-    move-result v10
-
-    if-eqz v10, :cond_3
-
-    const/16 v3, 0x3c
-
-    goto :goto_1
-
-    :cond_3
-    :try_start_0
-    invoke-static {v3}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
-
-    move-result v3
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    goto :goto_1
-
-    :catchall_0
-    const/16 v3, 0x3c
-
-    :goto_1
-    const-string v10, "s23_bg_keep"
-
-    const-string v1, "keep"
-
-    invoke-interface {v0, v10, v1}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object v0
-
-    const-string v1, "1m"
-
-    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_4
-
-    const v0, 0xea60
-
-    goto :goto_2
-
-    :cond_4
-    const-string v1, "5m"
-
-    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    invoke-virtual {v3, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
     move-result v0
 
-    if-eqz v0, :cond_5
+    if-eqz v0, :cond_3
 
-    const v0, 0x493e0
+    const v1, 0x493e0
 
-    goto :goto_2
+    :cond_3
+    :goto_1
+    sput v1, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sBgTimeoutMs:I
 
-    :cond_5
-    const/4 v0, 0x0
-
-    :goto_2
-    sput-boolean v2, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sGpuBoost:Z
-
-    sput-boolean v5, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sUfsCache:Z
-
-    sput-boolean v6, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sSmartAffinity:Z
-
-    sput v7, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sOpenIvMode:I
-
-    sput-boolean v8, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTrainer:Z
-
-    sput-boolean v4, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sLtpoSync:Z
-
-    sput v3, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFpsTarget:I
-
-    sput v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sBgTimeoutMs:I
-
-    invoke-static {p0, v7}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->syncOpenIvMarker(Landroid/content/Context;I)V
+    invoke-static {p0, v2}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->syncOpenIvMarker(Landroid/content/Context;I)V
 
     invoke-static {p0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->writeRuntimeBin(Landroid/content/Context;)V
 
@@ -602,7 +788,27 @@
 
     invoke-direct {p0, v1}, Ljava/io/DataOutputStream;-><init>(Ljava/io/OutputStream;)V
 
-    const v0, 0x53323355
+    const v0, 0x53323332
+
+    invoke-virtual {p0, v0}, Ljava/io/DataOutputStream;->writeInt(I)V
+
+    sget v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFsrMode:I
+
+    invoke-virtual {p0, v0}, Ljava/io/DataOutputStream;->writeInt(I)V
+
+    sget v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFsrSharpness:F
+
+    invoke-virtual {p0, v0}, Ljava/io/DataOutputStream;->writeFloat(F)V
+
+    sget v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFrameGenMode:I
+
+    invoke-virtual {p0, v0}, Ljava/io/DataOutputStream;->writeInt(I)V
+
+    sget v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTargetOutW:I
+
+    invoke-virtual {p0, v0}, Ljava/io/DataOutputStream;->writeInt(I)V
+
+    sget v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTargetOutH:I
 
     invoke-virtual {p0, v0}, Ljava/io/DataOutputStream;->writeInt(I)V
 
@@ -614,10 +820,6 @@
 
     invoke-virtual {p0, v0}, Ljava/io/DataOutputStream;->writeBoolean(Z)V
 
-    sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sSmartAffinity:Z
-
-    invoke-virtual {p0, v0}, Ljava/io/DataOutputStream;->writeBoolean(Z)V
-
     sget v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sOpenIvMode:I
 
     invoke-virtual {p0, v0}, Ljava/io/DataOutputStream;->writeInt(I)V
@@ -625,14 +827,6 @@
     sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTrainer:Z
 
     invoke-virtual {p0, v0}, Ljava/io/DataOutputStream;->writeBoolean(Z)V
-
-    sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sLtpoSync:Z
-
-    invoke-virtual {p0, v0}, Ljava/io/DataOutputStream;->writeBoolean(Z)V
-
-    sget v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFpsTarget:I
-
-    invoke-virtual {p0, v0}, Ljava/io/DataOutputStream;->writeInt(I)V
 
     sget v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sBgTimeoutMs:I
 
@@ -678,9 +872,39 @@
 
     move-result v0
 
-    const v2, 0x53323355
+    const v2, 0x53323332
 
     if-ne v0, v2, :cond_0
+
+    invoke-virtual {v1}, Ljava/io/DataInputStream;->readInt()I
+
+    move-result v0
+
+    sput v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFsrMode:I
+
+    invoke-virtual {v1}, Ljava/io/DataInputStream;->readFloat()F
+
+    move-result v0
+
+    sput v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFsrSharpness:F
+
+    invoke-virtual {v1}, Ljava/io/DataInputStream;->readInt()I
+
+    move-result v0
+
+    sput v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFrameGenMode:I
+
+    invoke-virtual {v1}, Ljava/io/DataInputStream;->readInt()I
+
+    move-result v0
+
+    sput v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTargetOutW:I
+
+    invoke-virtual {v1}, Ljava/io/DataInputStream;->readInt()I
+
+    move-result v0
+
+    sput v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTargetOutH:I
 
     invoke-virtual {v1}, Ljava/io/DataInputStream;->readBoolean()Z
 
@@ -694,12 +918,6 @@
 
     sput-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sUfsCache:Z
 
-    invoke-virtual {v1}, Ljava/io/DataInputStream;->readBoolean()Z
-
-    move-result v0
-
-    sput-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sSmartAffinity:Z
-
     invoke-virtual {v1}, Ljava/io/DataInputStream;->readInt()I
 
     move-result v0
@@ -711,18 +929,6 @@
     move-result v0
 
     sput-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTrainer:Z
-
-    invoke-virtual {v1}, Ljava/io/DataInputStream;->readBoolean()Z
-
-    move-result v0
-
-    sput-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sLtpoSync:Z
-
-    invoke-virtual {v1}, Ljava/io/DataInputStream;->readInt()I
-
-    move-result v0
-
-    sput v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFpsTarget:I
 
     invoke-virtual {v1}, Ljava/io/DataInputStream;->readInt()I
 
@@ -758,235 +964,51 @@
 
     move-result-object v0
 
-    invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->getHwFlags()I
+    const-string v1, "s23_profile"
 
-    move-result v1
+    invoke-interface {v0, v1, p1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
 
-    and-int/lit8 v1, v1, 0x10
+    const-string v1, "s23_ufs_cache"
 
     const-string v2, "1"
 
-    if-eqz v1, :cond_0
+    invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
 
-    const-string v1, "2"
+    const-string v1, "threadPinning2"
 
-    goto :goto_0
+    const-string v3, "on"
 
-    :cond_0
-    move-object v1, v2
+    invoke-interface {v0, v1, v3}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
 
-    :goto_0
-    const-string v3, "s23_profile"
+    const-string v1, "s23_fsr_sharp"
 
-    invoke-interface {v0, v3, p1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    const-string v3, "high"
 
-    const-string v3, "s23_ufs_cache"
+    invoke-interface {v0, v1, v3}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
 
-    invoke-interface {v0, v3, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string v3, "s23_ltpo"
-
-    invoke-interface {v0, v3, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string v3, "s23_smart_cpu"
-
-    invoke-interface {v0, v3, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string v3, "threadPinning2"
-
-    const-string v4, "on"
-
-    invoke-interface {v0, v3, v4}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string v3, "s23_60_bal"
-
-    invoke-virtual {v3, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v3
-
-    const-string v4, "vkDiagAllowShadowMerge"
-
-    const-string v5, "s23_gpu_boost"
-
-    const-string v6, "textureQuality"
-
-    const-string v7, "quality"
-
-    const-string v8, ""
-
-    if-eqz v3, :cond_1
-
-    const/4 p1, 0x3
-
-    const/4 v3, 0x4
-
-    invoke-static {p0, p1, v3}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->computeScaledRes(Landroid/app/Activity;II)Ljava/lang/String;
-
-    move-result-object p0
-
-    const-string p1, "resolution"
-
-    invoke-interface {v0, p1, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string p0, "fpsTarget"
-
-    invoke-interface {v0, p0, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string p0, "vsync"
-
-    invoke-interface {v0, p0, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v7, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v6, v1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v5, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v4, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    goto/16 :goto_1
-
-    :cond_1
-    const-string v3, "s23_90_perf"
-
-    invoke-virtual {v3, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v3
-
-    if-eqz v3, :cond_2
-
-    const/4 p1, 0x2
-
-    const/4 v1, 0x3
-
-    invoke-static {p0, p1, v1}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->computeScaledRes(Landroid/app/Activity;II)Ljava/lang/String;
-
-    move-result-object p0
-
-    const-string p1, "resolution"
-
-    invoke-interface {v0, p1, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string p0, "fpsTarget"
-
-    const-string p1, "90"
-
-    invoke-interface {v0, p0, p1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string p0, "vsync"
-
-    invoke-interface {v0, p0, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v7, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v6, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v5, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v4, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    goto/16 :goto_1
-
-    :cond_2
-    const-string v3, "s23_120_max"
-
-    invoke-virtual {v3, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v3
-
-    if-eqz v3, :cond_3
-
-    const/4 p1, 0x3
-
-    const/4 v1, 0x5
-
-    invoke-static {p0, p1, v1}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->computeScaledRes(Landroid/app/Activity;II)Ljava/lang/String;
-
-    move-result-object p0
-
-    const-string p1, "resolution"
-
-    invoke-interface {v0, p1, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string p0, "fpsTarget"
-
-    const-string p1, "120"
-
-    invoke-interface {v0, p0, p1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string p0, "vsync"
-
-    const-string p1, "off"
-
-    invoke-interface {v0, p0, p1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string p0, "low"
-
-    invoke-interface {v0, v7, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v6, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v5, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v4, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    goto :goto_1
-
-    :cond_3
-    const-string v3, "s23_40_cine"
-
-    invoke-virtual {v3, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v3
-
-    if-eqz v3, :cond_4
-
-    const/4 p1, 0x5
-
-    const/4 v3, 0x6
-
-    invoke-static {p0, p1, v3}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->computeScaledRes(Landroid/app/Activity;II)Ljava/lang/String;
-
-    move-result-object p0
-
-    const-string p1, "resolution"
-
-    invoke-interface {v0, p1, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string p0, "fpsTarget"
-
-    const-string p1, "40"
-
-    invoke-interface {v0, p0, p1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string p0, "vsync"
-
-    invoke-interface {v0, p0, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string p0, "ultra"
-
-    invoke-interface {v0, v7, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v6, v1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v5, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-interface {v0, v4, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    goto :goto_1
-
-    :cond_4
-    const-string v1, "s23_cool"
+    const-string v1, "s23_fsr_60"
 
     invoke-virtual {v1, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
-    move-result p1
+    move-result v1
 
-    if-eqz p1, :cond_5
+    const-string v3, "s23_gpu_boost"
+
+    const-string v4, "textureQuality"
+
+    const-string v5, "quality"
+
+    const-string v6, "s23_frame_gen"
+
+    const-string v7, "s23_fsr_mode"
+
+    const-string v8, ""
+
+    if-eqz v1, :cond_0
 
     const/4 p1, 0x3
 
-    const/4 v1, 0x5
+    const/4 v1, 0x4
 
     invoke-static {p0, p1, v1}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->computeScaledRes(Landroid/app/Activity;II)Ljava/lang/String;
 
@@ -995,6 +1017,151 @@
     const-string p1, "resolution"
 
     invoke-interface {v0, p1, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v0, v7, v5}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "off"
+
+    invoke-interface {v0, v6, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "fpsTarget"
+
+    invoke-interface {v0, p0, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "vsync"
+
+    invoke-interface {v0, p0, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "low"
+
+    invoke-interface {v0, v5, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "0"
+
+    invoke-interface {v0, v4, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v0, v3, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    goto/16 :goto_0
+
+    :cond_0
+    const-string v1, "s23_fg_120"
+
+    invoke-virtual {v1, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_1
+
+    const/4 p1, 0x3
+
+    const/4 v1, 0x4
+
+    invoke-static {p0, p1, v1}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->computeScaledRes(Landroid/app/Activity;II)Ljava/lang/String;
+
+    move-result-object p0
+
+    const-string p1, "resolution"
+
+    invoke-interface {v0, p1, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "balanced"
+
+    invoke-interface {v0, v7, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "2x"
+
+    invoke-interface {v0, v6, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "fpsTarget"
+
+    invoke-interface {v0, p0, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "vsync"
+
+    invoke-interface {v0, p0, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "low"
+
+    invoke-interface {v0, v5, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "0"
+
+    invoke-interface {v0, v4, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v0, v3, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    goto/16 :goto_0
+
+    :cond_1
+    const-string v1, "s23_fsr_bal"
+
+    invoke-virtual {v1, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_2
+
+    const/4 p1, 0x3
+
+    const/4 v1, 0x4
+
+    invoke-static {p0, p1, v1}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->computeScaledRes(Landroid/app/Activity;II)Ljava/lang/String;
+
+    move-result-object p0
+
+    const-string p1, "resolution"
+
+    invoke-interface {v0, p1, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v0, v7, v5}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "off"
+
+    invoke-interface {v0, v6, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "fpsTarget"
+
+    invoke-interface {v0, p0, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "vsync"
+
+    invoke-interface {v0, p0, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v0, v5, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v0, v4, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v0, v3, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    goto :goto_0
+
+    :cond_2
+    const-string v1, "s23_fg_ultra"
+
+    invoke-virtual {v1, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_3
+
+    const/4 p1, 0x5
+
+    const/4 v1, 0x6
+
+    invoke-static {p0, p1, v1}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->computeScaledRes(Landroid/app/Activity;II)Ljava/lang/String;
+
+    move-result-object p0
+
+    const-string p1, "resolution"
+
+    invoke-interface {v0, p1, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v0, v7, v5}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "2x"
+
+    invoke-interface {v0, v6, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
 
     const-string p0, "fpsTarget"
 
@@ -1006,27 +1173,74 @@
 
     invoke-interface {v0, p0, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
 
-    const-string p0, "low"
+    const-string p0, "high"
+
+    invoke-interface {v0, v5, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v0, v4, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v0, v3, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    goto :goto_0
+
+    :cond_3
+    const-string v1, "s23_cool"
+
+    invoke-virtual {v1, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result p1
+
+    if-eqz p1, :cond_4
+
+    const/4 p1, 0x3
+
+    const/4 v1, 0x4
+
+    invoke-static {p0, p1, v1}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->computeScaledRes(Landroid/app/Activity;II)Ljava/lang/String;
+
+    move-result-object p0
+
+    const-string p1, "resolution"
+
+    invoke-interface {v0, p1, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "perf"
 
     invoke-interface {v0, v7, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
 
-    const-string p0, "0"
+    const-string p0, "2x"
 
     invoke-interface {v0, v6, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
 
-    invoke-interface {v0, v5, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    const-string p0, "fpsTarget"
 
-    invoke-interface {v0, v4, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    const-string p1, "30"
 
-    :cond_5
-    :goto_1
+    invoke-interface {v0, p0, p1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "vsync"
+
+    invoke-interface {v0, p0, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "low"
+
+    invoke-interface {v0, v5, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    const-string p0, "0"
+
+    invoke-interface {v0, v4, p0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v0, v3, v8}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    :cond_4
+    :goto_0
     invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
 
     return-void
 .end method
 
 .method public static initLauncher(Lcom/thegwchr/fuzzy/LauncherActivity;)V
-    .locals 9
+    .locals 8
 
     const-string v0, "launcher"
 
@@ -1138,55 +1352,44 @@
 
     invoke-interface {v3, v4, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
 
-    const-string v2, "s23_auto_tuned_v1"
+    # Automatic v2 migration: fixes slow v1 75% unscaled + High Texture settings -> fast FSR 1.0 Quality!
+    const-string v2, "s23_auto_tuned_v2"
 
     invoke-interface {v0, v2, v1}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
 
-    move-result v1
+    move-result v0
 
-    if-nez v1, :cond_5
+    if-nez v0, :cond_4
 
-    const/4 v1, 0x1
+    const/4 v0, 0x1
 
-    invoke-interface {v3, v2, v1}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+    invoke-interface {v3, v2, v0}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
 
-    const-string v1, "s23_ufs_cache"
+    const-string v0, "s23_ufs_cache"
 
-    invoke-interface {v3, v1, v5}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    invoke-interface {v3, v0, v5}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
 
-    const-string v1, "s23_ltpo"
+    const-string v0, "s23_bg_keep"
 
-    invoke-interface {v3, v1, v5}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    const-string v1, "keep"
 
-    const-string v1, "s23_bg_keep"
+    invoke-interface {v3, v0, v1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
 
-    const-string v2, "keep"
+    const-string v0, "s23_openiv"
 
-    invoke-interface {v3, v1, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    const-string v1, "auto"
 
-    const-string v1, "s23_openiv"
+    invoke-interface {v3, v0, v1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
 
-    const-string v2, "auto"
+    const-string v0, "s23_gyro_sens"
 
-    invoke-interface {v3, v1, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    const-string v1, "2.0"
 
-    const-string v1, "s23_gyro_sens"
-
-    const-string v2, "2.0"
-
-    invoke-interface {v3, v1, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->getHwFlags()I
-
-    move-result v1
-
-    and-int/lit8 v2, v1, 0x3
-
-    if-eqz v2, :cond_4
+    invoke-interface {v3, v0, v1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
 
     invoke-interface {v3}, Landroid/content/SharedPreferences$Editor;->apply()V
 
-    const-string v0, "s23_60_bal"
+    const-string v0, "s23_fsr_60"
 
     invoke-static {p0, v0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->applyProfile(Lcom/thegwchr/fuzzy/LauncherActivity;Ljava/lang/String;)V
 
@@ -1195,27 +1398,6 @@
     return-void
 
     :cond_4
-    and-int/lit8 v1, v1, 0x8
-
-    if-eqz v1, :cond_5
-
-    const-string v1, "threadPinning2"
-
-    const-string v2, "on"
-
-    invoke-interface {v3, v1, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string v1, "s23_smart_cpu"
-
-    invoke-interface {v3, v1, v5}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    const-string v1, "s23_profile"
-
-    const-string v2, "custom_user"
-
-    invoke-interface {v3, v1, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
-
-    :cond_5
     invoke-interface {v3}, Landroid/content/SharedPreferences$Editor;->apply()V
 
     invoke-static {p0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->syncRuntimeConfig(Landroid/content/Context;)V
@@ -1224,7 +1406,7 @@
 .end method
 
 .method public static onSettingChanged(Lcom/thegwchr/fuzzy/LauncherActivity;Ljava/lang/String;Ljava/lang/String;)V
-    .locals 5
+    .locals 4
 
     const-string v0, "s23_profile"
 
@@ -1250,7 +1432,7 @@
 
     invoke-virtual {p0}, Lcom/thegwchr/fuzzy/LauncherActivity;->rebuildSettingsPanelInPlace()V
 
-    const-string p1, "S23 Ultra Optimization Profile Applied"
+    const-string p1, "FSR / FrameGen Profile Applied"
 
     invoke-static {p0, p1, v1}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
 
@@ -1472,6 +1654,76 @@
     :catchall_1
     :cond_7
     :goto_1
+    const-string p2, "resolution"
+
+    invoke-virtual {p2, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result p2
+
+    if-nez p2, :cond_8
+
+    const-string p2, "fpsTarget"
+
+    invoke-virtual {p2, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result p2
+
+    if-nez p2, :cond_8
+
+    const-string p2, "quality"
+
+    invoke-virtual {p2, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result p2
+
+    if-nez p2, :cond_8
+
+    const-string p2, "textureQuality"
+
+    invoke-virtual {p2, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result p2
+
+    if-nez p2, :cond_8
+
+    const-string p2, "s23_fsr_mode"
+
+    invoke-virtual {p2, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result p2
+
+    if-nez p2, :cond_8
+
+    const-string p2, "s23_frame_gen"
+
+    invoke-virtual {p2, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result p1
+
+    if-eqz p1, :cond_9
+
+    :cond_8
+    const-string p1, "launcher"
+
+    invoke-virtual {p0, p1, v1}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+
+    move-result-object p1
+
+    invoke-interface {p1}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+
+    move-result-object p1
+
+    const-string p2, "s23_profile"
+
+    const-string v0, "custom_user"
+
+    invoke-interface {p1, p2, v0}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    move-result-object p1
+
+    invoke-interface {p1}, Landroid/content/SharedPreferences$Editor;->apply()V
+
+    :cond_9
     invoke-static {p0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->syncRuntimeConfig(Landroid/content/Context;)V
 
     return-void
@@ -1492,6 +1744,118 @@
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
     :catchall_0
+    return-void
+.end method
+
+.method public static populateDisplayUpscalingRows(Lcom/thegwchr/fuzzy/LauncherActivity;Landroid/widget/LinearLayout;)V
+    .locals 9
+
+    const-string v0, "AMD FSR 1.0 & FRAME GENERATION"
+
+    invoke-static {p0, v0}, Lcom/thegwchr/fuzzy/GtaFrontend;->sectionHeader(Landroid/content/Context;Ljava/lang/CharSequence;)Landroid/widget/TextView;
+
+    move-result-object v0
+
+    invoke-virtual {p1, v0}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    const-string v4, "quality"
+
+    const-string v5, "ultra_q"
+
+    const-string v6, "balanced"
+
+    const-string v7, "perf"
+
+    const-string v8, "off"
+
+    filled-new-array {v4, v5, v6, v7, v8}, [Ljava/lang/String;
+
+    move-result-object v6
+
+    const-string v0, "QUALITY"
+
+    const-string v1, "ULTRA Q"
+
+    const-string v2, "BALANCED"
+
+    const-string v3, "PERF 2X"
+
+    const-string v4, "OFF"
+
+    filled-new-array {v0, v1, v2, v3, v4}, [Ljava/lang/String;
+
+    move-result-object v7
+
+    const-string v4, "AMD FSR 1.0 UPSCALING"
+
+    const-string v5, "s23_fsr_mode"
+
+    move-object v2, p0
+
+    move-object v3, p1
+
+    invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
+
+    const-string v0, "high"
+
+    const-string v1, "ultra"
+
+    const-string v2, "med"
+
+    const-string v3, "low"
+
+    filled-new-array {v0, v1, v2, v3}, [Ljava/lang/String;
+
+    move-result-object v6
+
+    const-string v0, "SHARP"
+
+    const-string v1, "ULTRA"
+
+    const-string v2, "MEDIUM"
+
+    const-string v3, "SOFT"
+
+    filled-new-array {v0, v1, v2, v3}, [Ljava/lang/String;
+
+    move-result-object v7
+
+    const-string v4, "FSR SHARPNESS (RCAS)"
+
+    const-string v5, "s23_fsr_sharp"
+
+    move-object v2, p0
+
+    move-object v3, p1
+
+    invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
+
+    const-string v0, "off"
+
+    const-string v1, "2x"
+
+    filled-new-array {v0, v1}, [Ljava/lang/String;
+
+    move-result-object v6
+
+    const-string v0, "OFF"
+
+    const-string v1, "ON (2X SMOOTH)"
+
+    filled-new-array {v0, v1}, [Ljava/lang/String;
+
+    move-result-object v7
+
+    const-string v4, "FRAME GENERATION"
+
+    const-string v5, "s23_frame_gen"
+
+    move-object v2, p0
+
+    move-object v3, p1
+
+    invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
+
     return-void
 .end method
 
@@ -1530,13 +1894,13 @@
 
     const-string v4, "custom_user"
 
-    const-string v5, "s23_60_bal"
+    const-string v5, "s23_fsr_60"
 
-    const-string v6, "s23_90_perf"
+    const-string v6, "s23_fg_120"
 
-    const-string v7, "s23_120_max"
+    const-string v7, "s23_fsr_bal"
 
-    const-string v8, "s23_40_cine"
+    const-string v8, "s23_fg_ultra"
 
     const-string v9, "s23_cool"
 
@@ -1546,15 +1910,15 @@
 
     const-string v0, "MANUAL"
 
-    const-string v1, "S23U 60 FPS"
+    const-string v1, "FSR 60 FAST"
 
-    const-string v2, "S23U 90 FPS"
+    const-string v2, "FSR+FG 120FPS"
 
-    const-string v3, "S23U 120 FPS"
+    const-string v3, "60 BALANCED"
 
-    const-string v4, "S23U 40 ULTRA"
+    const-string v4, "45->90 ULTRA"
 
-    const-string v5, "BATTERY SAVER"
+    const-string v5, "COOL 30->60"
 
     filled-new-array/range {v0 .. v5}, [Ljava/lang/String;
 
@@ -1570,17 +1934,17 @@
 
     invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
 
-    const-string v0, ""
+    const-string v0, "1"
 
-    const-string v1, "1"
+    const-string v1, ""
 
     filled-new-array {v0, v1}, [Ljava/lang/String;
 
     move-result-object v6
 
-    const-string v2, "OFF"
+    const-string v2, "ON (ADRENO 740)"
 
-    const-string v3, "ON"
+    const-string v3, "OFF"
 
     filled-new-array {v2, v3}, [Ljava/lang/String;
 
@@ -1600,31 +1964,9 @@
 
     move-result-object v6
 
-    const-string v2, "OFF"
+    const-string v2, "DIRECT UFS 4.0"
 
-    const-string v3, "ON (X3+A715)"
-
-    filled-new-array {v2, v3}, [Ljava/lang/String;
-
-    move-result-object v7
-
-    const-string v4, "SM8550 CLUSTER AFFINITY"
-
-    const-string v5, "s23_smart_cpu"
-
-    move-object v2, p0
-
-    move-object v3, p1
-
-    invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
-
-    filled-new-array {v0, v1}, [Ljava/lang/String;
-
-    move-result-object v6
-
-    const-string v2, "EXTERNAL"
-
-    const-string v3, "DIRECT UFS 4.0"
+    const-string v3, "EXTERNAL"
 
     filled-new-array {v2, v3}, [Ljava/lang/String;
 
@@ -1640,29 +1982,7 @@
 
     invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
 
-    filled-new-array {v0, v1}, [Ljava/lang/String;
-
-    move-result-object v6
-
-    const-string v2, "DEFAULT"
-
-    const-string v3, "ON (LTPO)"
-
-    filled-new-array {v2, v3}, [Ljava/lang/String;
-
-    move-result-object v7
-
-    const-string v4, "120HZ LTPO FRAME SYNC"
-
-    const-string v5, "s23_ltpo"
-
-    move-object v2, p0
-
-    move-object v3, p1
-
-    invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
-
-    filled-new-array {v0, v1}, [Ljava/lang/String;
+    filled-new-array {v1, v0}, [Ljava/lang/String;
 
     move-result-object v6
 
@@ -1677,28 +1997,6 @@
     const-string v4, "AMOLED HDR DISPLAY"
 
     const-string v5, "s23_hdr"
-
-    move-object v2, p0
-
-    move-object v3, p1
-
-    invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
-
-    filled-new-array {v0, v1}, [Ljava/lang/String;
-
-    move-result-object v6
-
-    const-string v2, "SPLIT"
-
-    const-string v3, "MERGE (740)"
-
-    filled-new-array {v2, v3}, [Ljava/lang/String;
-
-    move-result-object v7
-
-    const-string v4, "ADRENO SHADOW PASS"
-
-    const-string v5, "vkDiagAllowShadowMerge"
 
     move-object v2, p0
 
@@ -1744,7 +2042,7 @@
 
     invoke-virtual {p1, v2}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
 
-    filled-new-array {v0, v1}, [Ljava/lang/String;
+    filled-new-array {v1, v0}, [Ljava/lang/String;
 
     move-result-object v6
 
@@ -1800,7 +2098,7 @@
 
     invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
 
-    filled-new-array {v0, v1}, [Ljava/lang/String;
+    filled-new-array {v1, v0}, [Ljava/lang/String;
 
     move-result-object v6
 
@@ -1822,7 +2120,7 @@
 
     invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
 
-    filled-new-array {v0, v1}, [Ljava/lang/String;
+    filled-new-array {v1, v0}, [Ljava/lang/String;
 
     move-result-object v6
 
@@ -1874,7 +2172,7 @@
 
     invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
 
-    filled-new-array {v0, v1}, [Ljava/lang/String;
+    filled-new-array {v1, v0}, [Ljava/lang/String;
 
     move-result-object v6
 
@@ -1917,7 +2215,7 @@
     return-object p0
 
     :cond_0
-    const-string v0, "s23_profile"
+    const-string v0, "s23_fsr_mode"
 
     invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
@@ -1925,12 +2223,12 @@
 
     if-eqz v0, :cond_1
 
-    const-string p0, "One-tap presets tuned for Samsung Galaxy S23 Ultra (Snapdragon 8 Gen 2 for Galaxy + Adreno 740 + 120Hz LTPO)."
+    const-string p0, "Vulkan AMD FidelityFX Super Resolution 1.0 (12-tap EASU + RCAS). Renders GTA V internally at lower resolution and GPU-upscales to sharp HD for massive FPS gains."
 
     return-object p0
 
     :cond_1
-    const-string v0, "s23_gpu_boost"
+    const-string v0, "s23_fsr_sharp"
 
     invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
@@ -1938,12 +2236,12 @@
 
     if-eqz v0, :cond_2
 
-    const-string p0, "Keeps Adreno 740 KGSL GPU clocks from aggressively dropping between Vulkan render passes while in-game; releases automatically when paused."
+    const-string p0, "AMD RCAS (Robust Contrast-Adaptive Sharpening) strength applied during FSR upscaling without edge haloing."
 
     return-object p0
 
     :cond_2
-    const-string v0, "s23_smart_cpu"
+    const-string v0, "s23_frame_gen"
 
     invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
@@ -1951,12 +2249,12 @@
 
     if-eqz v0, :cond_3
 
-    const-string p0, "Tunes RAGE threads for Snapdragon 8 Gen 2 (1+2+2+3): Engine on Cortex-X3 + A715 spillover, Render on A715/A710, background tasks on A510."
+    const-string p0, "Vulkan 2x Motion-Compensated Frame Generation. Synthesizes an optical-flow midpoint frame on the GPU with HUD protection (30->60, 45->90, 60->120 FPS)."
 
     return-object p0
 
     :cond_3
-    const-string v0, "s23_ufs_cache"
+    const-string v0, "s23_profile"
 
     invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
@@ -1964,12 +2262,12 @@
 
     if-eqz v0, :cond_4
 
-    const-string p0, "Stores compiled Vulkan pipeline cache on internal UFS 4.0 storage instead of Scoped Storage FUSE, cutting shader hitches while driving."
+    const-string p0, "One-tap presets tuned for Galaxy S23 Ultra (Adreno 740 + Cortex-X3 + Vulkan FSR 1.0 + 2x Motion FrameGen)."
 
     return-object p0
 
     :cond_4
-    const-string v0, "s23_ltpo"
+    const-string v0, "s23_gpu_boost"
 
     invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
@@ -1977,12 +2275,12 @@
 
     if-eqz v0, :cond_5
 
-    const-string p0, "Synchronizes SurfaceFlinger frame-rate hints with S23 Ultra Dynamic AMOLED 2X LTPO (exact 1:3 VSync at 40 FPS, 1:2 at 60 FPS, native 90/120 Hz)."
+    const-string p0, "Engages Adreno 740 KGSL GPU turbo mode (disables mid-frame GPU nap) while in-game and releases automatically on pause."
 
     return-object p0
 
     :cond_5
-    const-string v0, "s23_hdr"
+    const-string v0, "s23_ufs_cache"
 
     invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
@@ -1990,12 +2288,12 @@
 
     if-eqz v0, :cond_6
 
-    const-string p0, "Enables native RAGE HDR10+ output on supported AMOLED displays (up to 1,750 nits peak luminance on Galaxy S23 Ultra)."
+    const-string p0, "Stores Vulkan pipeline cache on internal UFS 4.0 storage instead of FUSE, cutting shader compile stutter while driving."
 
     return-object p0
 
     :cond_6
-    const-string v0, "vkDiagAllowShadowMerge"
+    const-string v0, "s23_hdr"
 
     invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
@@ -2003,7 +2301,7 @@
 
     if-eqz v0, :cond_7
 
-    const-string p0, "Merges cascaded shadow subpasses in Adreno 740 1MB GMEM tile memory instead of splitting passes for legacy Adreno 6xx GPUs."
+    const-string p0, "Enables native RAGE HDR10+ output on supported AMOLED displays."
 
     return-object p0
 
@@ -2016,7 +2314,7 @@
 
     if-eqz v0, :cond_8
 
-    const-string p0, "AUTO skips loading OpenIV file hooks when game/mods is empty, eliminating thousands of FUSE syscalls during high-speed map streaming."
+    const-string p0, "AUTO skips loading OpenIV file hooks when game/mods is empty, eliminating FUSE overhead during high-speed streaming."
 
     return-object p0
 
@@ -2029,7 +2327,7 @@
 
     if-eqz v0, :cond_9
 
-    const-string p0, "Enables the floating in-game Trainer Menu (Vehicles, Weapons, Teleport, Skins). Kept OFF by default for clean Online/Story play."
+    const-string p0, "Enables the floating in-game Trainer Menu (Vehicles, Weapons, Teleport, Skins)."
 
     return-object p0
 
@@ -2042,7 +2340,7 @@
 
     if-eqz p0, :cond_a
 
-    const-string p0, "Controls how long GTA V stays alive in RAM when switching apps on S23 Ultra. KEEP ALIVE prevents losing unsaved mission progress."
+    const-string p0, "Controls how long GTA V stays alive in RAM when switching apps on S23 Ultra."
 
     return-object p0
 
@@ -2131,7 +2429,7 @@
 
     :cond_3
     :goto_1
-    return-wide v0
+    return v0
 .end method
 
 .method public static clearExtraCache(Landroid/content/Context;)Z
@@ -2210,20 +2508,30 @@
 .end method
 
 .method public static onGameCreateBeforeSuper(Landroid/app/Activity;)Z
-    .locals 4
+    .locals 5
 
     invoke-static {p0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->loadRuntimeConfig(Landroid/content/Context;)V
 
     sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sNativeLoaded:Z
 
-    if-eqz v0, :cond_0
-
-    sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sUfsCache:Z
-
-    if-eqz v0, :cond_0
+    if-eqz v0, :cond_1
 
     :try_start_0
+    sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sUfsCache:Z
+
+    const/4 v1, 0x0
+
+    if-eqz v0, :cond_0
+
     invoke-virtual {p0}, Landroid/content/Context;->getNoBackupFilesDir()Ljava/io/File;
+
+    move-result-object v0
+
+    invoke-virtual {v0}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-virtual {p0}, Landroid/content/Context;->getCacheDir()Ljava/io/File;
 
     move-result-object v0
 
@@ -2231,40 +2539,52 @@
 
     move-result-object v0
 
-    invoke-static {p0}, Lcom/thegwchr/fuzzy/GameFolders;->user(Landroid/content/Context;)Ljava/io/File;
+    goto :goto_0
 
-    move-result-object v1
+    :cond_0
+    move-object v0, v1
 
-    invoke-virtual {v1}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
+    :goto_0
+    invoke-static {v1, v0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeEarlyInit(Ljava/lang/String;Ljava/lang/String;)Z
 
-    move-result-object v1
+    move-result v0
 
-    const/4 v2, 0x1
+    sput-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sIsS23Ultra:Z
 
-    invoke-static {v0, v1, v2}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativePrepareUfsShaderCache(Ljava/lang/String;Ljava/lang/String;Z)Ljava/lang/String;
+    sget v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFsrMode:I
+
+    sget v1, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFsrSharpness:F
+
+    sget v2, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFrameGenMode:I
+
+    sget v3, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTargetOutW:I
+
+    sget v4, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTargetOutH:I
+
+    invoke-static {v0, v1, v2, v3, v4}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeConfigureFsrAndFrameGen(IFIII)V
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
     :catchall_0
-    :cond_0
+    :cond_1
     sget v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sOpenIvMode:I
 
     const/4 v1, 0x1
 
-    if-ne v0, v1, :cond_1
+    if-ne v0, v1, :cond_2
 
     return v1
 
-    :cond_1
+    :cond_2
     const/4 v2, 0x2
 
     const/4 v3, 0x0
 
-    if-ne v0, v2, :cond_2
+    if-ne v0, v2, :cond_3
 
     return v3
 
-    :cond_2
+    :cond_3
     :try_start_1
     new-instance v0, Ljava/io/File;
 
@@ -2280,45 +2600,29 @@
 
     move-result p0
 
-    if-eqz p0, :cond_3
+    if-eqz p0, :cond_4
 
     invoke-virtual {v0}, Ljava/io/File;->list()[Ljava/lang/String;
 
     move-result-object p0
 
-    if-eqz p0, :cond_3
+    if-eqz p0, :cond_4
 
     array-length p0, p0
     :try_end_1
     .catchall {:try_start_1 .. :try_end_1} :catchall_1
 
-    if-lez p0, :cond_3
+    if-lez p0, :cond_4
 
     return v1
 
     :catchall_1
-    :cond_3
+    :cond_4
     return v3
 .end method
 
 .method public static onGameCreateAfterSuper(Landroid/app/Activity;)V
     .locals 4
-
-    new-instance v0, Landroid/os/Handler;
-
-    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
-
-    move-result-object v1
-
-    invoke-direct {v0, v1}, Landroid/os/Handler;-><init>(Landroid/os/Looper;)V
-
-    new-instance v1, Lcom/thegwchr/fuzzy/S23UltraOptimizer$AdpfTask;
-
-    invoke-direct {v1, p0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer$AdpfTask;-><init>(Landroid/app/Activity;)V
-
-    const-wide/16 v2, 0xdac
-
-    invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
     sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTrainer:Z
 
@@ -2393,141 +2697,26 @@
     return-void
 .end method
 
-.method public static initAdpfSession(Landroid/content/Context;)V
-    .locals 6
-
-    sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
-
-    const/16 v1, 0x1f
-
-    if-lt v0, v1, :cond_2
-
-    sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sNativeLoaded:Z
-
-    if-nez v0, :cond_0
-
-    goto :goto_1
-
-    :cond_0
-    :try_start_0
-    const-class v0, Landroid/os/PerformanceHintManager;
-
-    invoke-virtual {p0, v0}, Landroid/content/Context;->getSystemService(Ljava/lang/Class;)Ljava/lang/Object;
-
-    move-result-object p0
-
-    check-cast p0, Landroid/os/PerformanceHintManager;
-
-    if-eqz p0, :cond_2
-
-    invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeCollectCriticalTids()[I
-
-    move-result-object v0
-
-    if-eqz v0, :cond_2
-
-    array-length v1, v0
-
-    if-lez v1, :cond_2
-
-    sget v1, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFpsTarget:I
-
-    if-lez v1, :cond_1
-
-    const-wide/32 v2, 0x3b9aca00
-
-    int-to-long v4, v1
-
-    div-long/2addr v2, v4
-
-    goto :goto_0
-
-    :cond_1
-    const-wide/32 v2, 0x7f2815
-
-    :goto_0
-    invoke-virtual {p0, v0, v2, v3}, Landroid/os/PerformanceHintManager;->createHintSession([IJ)Landroid/os/PerformanceHintManager$Session;
-
-    move-result-object p0
-
-    sput-object p0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sAdpfSession:Landroid/os/PerformanceHintManager$Session;
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    :catchall_0
-    :cond_2
-    :goto_1
-    return-void
-.end method
-
-.method public static onSurfaceCreated(Landroid/app/Activity;Landroid/view/SurfaceHolder;)V
+.method public static onGameResume()V
     .locals 1
 
-    sget-boolean p0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sNativeLoaded:Z
-
-    if-eqz p0, :cond_1
-
-    sget-boolean p0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sLtpoSync:Z
-
-    if-eqz p0, :cond_1
-
-    if-eqz p1, :cond_1
-
-    :try_start_0
-    invoke-interface {p1}, Landroid/view/SurfaceHolder;->getSurface()Landroid/view/Surface;
-
-    move-result-object p0
-
-    if-eqz p0, :cond_1
-
-    sget p1, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sFpsTarget:I
-
-    if-lez p1, :cond_0
-
-    int-to-float p1, p1
-
-    goto :goto_0
-
-    :cond_0
-    const/high16 p1, 0x42f00000    # 120.0f
-
-    :goto_0
-    invoke-static {p0, p1}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeApplySurfaceFrameRate(Landroid/view/Surface;F)V
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    :catchall_0
-    :cond_1
-    return-void
-.end method
-
-.method public static onGameResume()V
-    .locals 2
-
     sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sNativeLoaded:Z
 
-    if-eqz v0, :cond_1
+    if-eqz v0, :cond_0
 
-    :try_start_0
     sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sGpuBoost:Z
 
     if-eqz v0, :cond_0
 
+    :try_start_0
     const/4 v0, 0x1
 
-    invoke-static {v0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeSetAdrenoTurbo(Z)Z
-
-    :cond_0
-    const/4 v0, 0x1
-
-    sget-boolean v1, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sSmartAffinity:Z
-
-    invoke-static {v0, v1}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeOnGameState(ZZ)V
+    invoke-static {v0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeSetAdrenoTurbo(Z)V
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
     :catchall_0
-    :cond_1
+    :cond_0
     return-void
 .end method
 
@@ -2538,12 +2727,14 @@
 
     if-eqz v0, :cond_0
 
+    sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sGpuBoost:Z
+
+    if-eqz v0, :cond_0
+
     :try_start_0
     const/4 v0, 0x0
 
-    invoke-static {v0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeSetAdrenoTurbo(Z)Z
-
-    invoke-static {v0, v0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeOnGameState(ZZ)V
+    invoke-static {v0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeSetAdrenoTurbo(Z)V
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
@@ -2553,31 +2744,10 @@
 .end method
 
 .method public static onGameDestroy()V
-    .locals 2
+    .locals 0
 
     invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->onGamePause()V
 
-    sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
-
-    const/16 v1, 0x1f
-
-    if-lt v0, v1, :cond_0
-
-    :try_start_0
-    sget-object v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sAdpfSession:Landroid/os/PerformanceHintManager$Session;
-
-    if-eqz v0, :cond_0
-
-    const/4 v1, 0x0
-
-    sput-object v1, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sAdpfSession:Landroid/os/PerformanceHintManager$Session;
-
-    invoke-virtual {v0}, Landroid/os/PerformanceHintManager$Session;->close()V
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    :catchall_0
-    :cond_0
     return-void
 .end method
 

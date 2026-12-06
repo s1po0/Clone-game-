@@ -24,16 +24,16 @@ STUBS = {
         int rename(const char *a, const char *b) { return 0; }
         int unlink(const char *p) { return 0; }
         int mkdir(const char *p, unsigned int m) { return 0; }
-        int stat(const char *p, void *s) { return 0; }
-        void *opendir(const char *p) { return 0; }
-        void *readdir(void *d) { return 0; }
-        int closedir(void *d) { return 0; }
         int ioctl(int fd, unsigned long req, ...) { return 0; }
         int setenv(const char *n, const char *v, int o) { return 0; }
-        int sched_setaffinity(int pid, unsigned long sz, const void *m) { return 0; }
+        char *getenv(const char *n) { return 0; }
         int usleep(unsigned int u) { return 0; }
+        int clock_gettime(int id, void *tp) { return 0; }
+        int nanosleep(const void *req, void *rem) { return 0; }
         int getpid(void) { return 0; }
-        long sysconf(int n) { return 0; }
+        void *malloc(unsigned long sz) { return 0; }
+        void *calloc(unsigned long n, unsigned long sz) { return 0; }
+        void free(void *p) {}
         int snprintf(char *s, unsigned long n, const char *fmt, ...) { return 0; }
         int atoi(const char *s) { return 0; }
         unsigned long strlen(const char *s) { return 0; }
@@ -44,8 +44,6 @@ STUBS = {
         void *memcpy(void *d, const void *s, unsigned long n) { return d; }
         int pthread_mutex_lock(void *m) { return 0; }
         int pthread_mutex_unlock(void *m) { return 0; }
-        int pthread_create(void *t, const void *a, void *(*f)(void *), void *arg) { return 0; }
-        int pthread_detach(unsigned long t) { return 0; }
     """,
     "libdl.so": """
         void *dlsym(void *h, const char *s) { return 0; }
@@ -53,11 +51,6 @@ STUBS = {
     """,
     "liblog.so": """
         int __android_log_print(int p, const char *t, const char *fmt, ...) { return 0; }
-    """,
-    "libandroid.so": """
-        void *ANativeWindow_fromSurface(void *env, void *s) { return 0; }
-        void ANativeWindow_release(void *w) {}
-        int ANativeWindow_setFrameRate(void *w, float r, signed char c) { return 0; }
     """,
 }
 
@@ -90,7 +83,8 @@ def main():
 
         zig_cc([
             "-target", "aarch64-linux-android",
-            "-O2", "-fPIC", "-shared", "-nostdlib",
+            "-O2", "-Wall", "-Wextra", "-Wno-unused-parameter",
+            "-fPIC", "-shared", "-nostdlib",
             f"-I{bionic_inc}", f"-I{jdk_inc}", f"-I{jdk_inc_linux}",
             "-Wl,-soname,libs23ultra_opt.so",
             "-Wl,-z,max-page-size=16384",
@@ -100,7 +94,6 @@ def main():
             os.path.join(tmp, "libc.so"),
             os.path.join(tmp, "libdl.so"),
             os.path.join(tmp, "liblog.so"),
-            os.path.join(tmp, "libandroid.so"),
             "-o", out_so,
         ])
 
