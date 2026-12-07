@@ -1666,12 +1666,74 @@ static int hook_fz_slot(void *fz_handle, const char *name, void *hook_fn, void *
     return 0;
 }
 
-static void install_fzvulkan_hooks_locked(void) {
-    if (g_hooks_installed) return;
+static int g_allocator_verified = 0;
 
-    void *fz = dlopen("libfzvulkan.so", RTLD_NOW);
-    if (!fz) {
-        LOGW("libfzvulkan.so not loaded; skipping FSR/FrameGen hooks");
+static void verify_and_fix_fzvulkan_allocator_got(void *gtav, void *fz, PFN_vkGetInstanceProcAddr fz_gipa) {
+    if (g_allocator_verified || !gtav || !fz || !fz_gipa) return;
+
+    void *gtav_new  = dlsym(gtav, "_Znwm");
+    void *gtav_del  = dlsym(gtav, "_ZdlPv");
+    void *gtav_newa = dlsym(gtav, "_Znam");
+    void *gtav_dela = dlsym(gtav, "_ZdaPv");
+    if (!gtav_new || !gtav_del || !gtav_newa || !gtav_dela) {
+        return;
+    }
+
+    uintptr_t gipa_va = (uintptr_t)fz_gipa & 0x00FFFFFFFFFFFFFFULL;
+    if (gipa_va <= 0x25370ULL) return;
+    uintptr_t fz_base = gipa_va - 0x25370ULL;
+    if ((fz_base & 0xFFFULL) != 0) return;
+    if (*(const uint32_t *)fz_base != 0x464C457FU) return;
+
+    void *fz_weak_del = dlsym(fz, "_ZdlPv");
+    if (((uintptr_t)fz_weak_del & 0x00FFFFFFFFFFFFFFULL) != (fz_base + 0x4B104ULL)) {
+        return;
+    }
+
+    void **slot_new  = (void **)(fz_base + 0x59F78ULL);
+    void **slot_del  = (void **)(fz_base + 0x5A0F8ULL);
+    void **slot_newa = (void **)(fz_base + 0x5A378ULL);
+    void **slot_dela = (void **)(fz_base + 0x5A380ULL);
+
+    if (*slot_new == gtav_new && *slot_del == gtav_del &&
+        *slot_newa == gtav_newa && *slot_dela == gtav_dela) {
+        g_allocator_verified = 1;
+        LOGI("Verified RAGE C++ allocator GOT binding (_Znwm=%p, _ZdlPv=%p)", gtav_new, gtav_del);
+        return;
+    }
+
+    long sc_ps = sysconf(_SC_PAGESIZE);
+    uintptr_t psize = (sc_ps > 0) ? (uintptr_t)sc_ps : 4096ULL;
+    uintptr_t pstart = (fz_base + 0x59F78ULL) & ~(psize - 1ULL);
+    uintptr_t pend = ((fz_base + 0x5A388ULL) + psize - 1ULL) & ~(psize - 1ULL);
+
+    if (mprotect((void *)pstart, (size_t)(pend - pstart), PROT_READ | PROT_WRITE) == 0) {
+        __atomic_store_n(slot_new,  gtav_new,  __ATOMIC_SEQ_CST);
+        __atomic_store_n(slot_del,  gtav_del,  __ATOMIC_SEQ_CST);
+        __atomic_store_n(slot_newa, gtav_newa, __ATOMIC_SEQ_CST);
+        __atomic_store_n(slot_dela, gtav_dela, __ATOMIC_SEQ_CST);
+        (void)mprotect((void *)pstart, (size_t)(pend - pstart), PROT_READ);
+        g_allocator_verified = 1;
+        LOGI("Repaired libfzvulkan C++ allocator GOT -> RAGE (_Znwm=%p, _ZdlPv=%p)", gtav_new, gtav_del);
+    } else {
+        LOGW("Failed to mprotect libfzvulkan GOT at %p", (void *)pstart);
+    }
+}
+
+static void install_fzvulkan_hooks_locked(void) {
+    /*
+     * CRITICAL: Never dlopen("libfzvulkan.so") before libgtav.so is loaded!
+     * Both libraries use DF_BIND_NOW, and libfzvulkan.so exports weak C++
+     * operator new/delete (_Znwm / _ZdlPv -> je_free) while libgtav.so exports
+     * strong overrides (RAGE sysMemAllocator) and calls libfzvulkan.so's libc++
+     * std::__ndk1::basic_string::append. Using RTLD_NOLOAD guarantees we only
+     * inspect libfzvulkan.so AFTER System.loadLibrary("gtav") has loaded both
+     * in a single load group with libgtav.so at the root.
+     */
+    void *gtav = dlopen("libgtav.so", RTLD_NOW | RTLD_NOLOAD);
+    void *fz = dlopen("libfzvulkan.so", RTLD_NOW | RTLD_NOLOAD);
+    if (!gtav || !fz) {
+        LOGW("Deferred Vulkan hook install until libgtav.so + libfzvulkan.so are loaded (gtav=%p, fz=%p)", gtav, fz);
         return;
     }
 
@@ -1681,7 +1743,12 @@ static void install_fzvulkan_hooks_locked(void) {
         return;
     }
 
-    /* Trigger libfzvulkan's pthread_once driver loader (GTAV_VULKAN_DRIVER is already set!) */
+    verify_and_fix_fzvulkan_allocator_got(gtav, fz, fz_gipa);
+
+    if (g_hooks_installed) return;
+    if (g_fsr_mode <= 0 && g_fg_mode <= 0) return;
+
+    /* Trigger libfzvulkan's pthread_once driver loader (GTAV_VULKAN_DRIVER + RAGE sm_Master are ready!) */
     (void)fz_gipa(NULL, "vkEnumerateInstanceVersion");
 
     void *orig_gipa = NULL;
@@ -1750,8 +1817,8 @@ Java_com_thegwchr_fuzzy_S23UltraOptimizer_nativeSetAdrenoTurbo(
     (void)env;
     (void)clazz;
 
-    /* Prefer libfzvulkan's built-in adrenotools_set_turbo(bool) */
-    void *fz = dlopen("libfzvulkan.so", RTLD_NOW);
+    /* Prefer libfzvulkan's built-in adrenotools_set_turbo(bool) if already loaded */
+    void *fz = dlopen("libfzvulkan.so", RTLD_NOW | RTLD_NOLOAD);
     if (fz) {
         pfn_adrenotools_set_turbo fn = (pfn_adrenotools_set_turbo)dlsym(fz, "adrenotools_set_turbo");
         if (fn) {
@@ -1792,10 +1859,27 @@ Java_com_thegwchr_fuzzy_S23UltraOptimizer_nativeConfigureFsrAndFrameGen(
     g_target_out_w = (targetOutW > 0) ? ((uint32_t)targetOutW & ~1u) : 0;
     g_target_out_h = (targetOutH > 0) ? ((uint32_t)targetOutH & ~1u) : 0;
 
-    if (g_fsr_mode > 0 || g_fg_mode > 0) {
+    /*
+     * Store configuration only; NEVER load or hook libfzvulkan.so here because
+     * nativeConfigureFsrAndFrameGen runs before System.loadLibrary("gtav")!
+     * If libgtav.so is already loaded in this process, refresh hooks safely.
+     */
+    if (dlopen("libgtav.so", RTLD_NOW | RTLD_NOLOAD) != NULL) {
         install_fzvulkan_hooks_locked();
     }
     LOGI("Configured FSR=%d (RCAS=%.2f), FrameGen=%d, targetOut=%ux%u",
          g_fsr_mode, (double)g_rcas_sharpness, g_fg_mode, g_target_out_w, g_target_out_h);
+    pthread_mutex_unlock(&g_lock);
+}
+
+JNIEXPORT void JNICALL
+Java_com_thegwchr_fuzzy_S23UltraOptimizer_nativeInstallVulkanHooks(
+    JNIEnv *env, jclass clazz
+) {
+    (void)env;
+    (void)clazz;
+
+    pthread_mutex_lock(&g_lock);
+    install_fzvulkan_hooks_locked();
     pthread_mutex_unlock(&g_lock);
 }

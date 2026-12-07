@@ -35,6 +35,11 @@ struct timespec {
 
 #define RTLD_DEFAULT ((void *)0)
 #define RTLD_NOW     2
+#define RTLD_NOLOAD  4
+
+#define PROT_READ    0x1
+#define PROT_WRITE   0x2
+#define _SC_PAGESIZE 0x27
 
 int __system_property_get(const char *name, char *value);
 int __android_log_print(int prio, const char *tag, const char *fmt, ...);
@@ -70,6 +75,9 @@ void *memcpy(void *dest, const void *src, size_t n);
 
 int pthread_mutex_lock(pthread_mutex_t *mutex);
 int pthread_mutex_unlock(pthread_mutex_t *mutex);
+
+int mprotect(void *addr, size_t len, int prot);
+long sysconf(int name);
 
 void *dlopen(const char *filename, int flags);
 void *dlsym(void *handle, const char *symbol);

@@ -85,6 +85,9 @@
 .method private static native nativeEarlyInit(Ljava/lang/String;Ljava/lang/String;)Z
 .end method
 
+.method private static native nativeInstallVulkanHooks()V
+.end method
+
 .method private static native nativeSetAdrenoTurbo(Z)V
 .end method
 
@@ -2621,9 +2624,45 @@
     return v3
 .end method
 
+.method public static prepareNativeGameLibraries()V
+    .locals 1
+
+    :try_start_0
+    const-string v0, "gtav"
+
+    invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    :catchall_0
+    sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sNativeLoaded:Z
+
+    if-eqz v0, :cond_0
+
+    :try_start_1
+    invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeInstallVulkanHooks()V
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_1
+
+    :catchall_1
+    :cond_0
+    return-void
+.end method
+
 .method public static onGameCreateAfterSuper(Landroid/app/Activity;)V
     .locals 4
 
+    sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sNativeLoaded:Z
+
+    if-eqz v0, :cond_hooks_done
+
+    :try_start_hooks
+    invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->nativeInstallVulkanHooks()V
+    :try_end_hooks
+    .catchall {:try_start_hooks .. :try_end_hooks} :catchall_hooks
+
+    :catchall_hooks
+    :cond_hooks_done
     sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTrainer:Z
 
     if-nez v0, :cond_0

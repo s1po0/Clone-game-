@@ -60,6 +60,21 @@ def main() -> None:
             shutil.copyfile(os.path.join(smali_src_dir, fname), os.path.join(smali_dst_dir, fname))
             print(f"  [OK] Installed smali/{fname}")
 
+    native_act_path = os.path.join(APK_DIR, "smali", "com", "thegwchr", "fuzzy", "GTAVNativeActivity.smali")
+    if not os.path.exists("/tmp/orig.apk") and os.path.exists(native_act_path):
+        with open(native_act_path, "r", encoding="utf-8") as nf:
+            na_txt = nf.read()
+        if "S23UltraOptimizer;->onGameCreateBeforeSuper" in na_txt:
+            if "prepareNativeGameLibraries()V" not in na_txt:
+                replace_once(
+                    native_act_path,
+                    "    :goto_5\n    invoke-super {p0, p1}, Landroid/app/NativeActivity;->onCreate(Landroid/os/Bundle;)V",
+                    "    :goto_5\n    invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->prepareNativeGameLibraries()V\n\n    invoke-super {p0, p1}, Landroid/app/NativeActivity;->onCreate(Landroid/os/Bundle;)V",
+                    "GTAVNativeActivity.onCreate: prepareNativeGameLibraries before super.onCreate",
+                )
+            print("  [OK] Incremental update applied cleanly onto pre-patched tree", APK_DIR)
+            return
+
     # 4. Patch apktool.yml: keep libs23ultra_opt.so uncompressed for direct 16KB mmap (extractNativeLibs=false)
     replace_once(
         os.path.join(APK_DIR, "apktool.yml"),
@@ -620,8 +635,10 @@ def main() -> None:
     invoke-virtual {v0}, Ljava/lang/Throwable;->printStackTrace()V
 
     :goto_5
+    invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->prepareNativeGameLibraries()V
+
     invoke-super {p0, p1}, Landroid/app/NativeActivity;->onCreate(Landroid/os/Bundle;)V""",
-        "GTAVNativeActivity.onCreate: UFS 4.0 shader cache + Vulkan FSR 1.0 / FrameGen hook + smart OpenIV bypass",
+        "GTAVNativeActivity.onCreate: UFS 4.0 shader cache + load libgtav first + Vulkan FSR 1.0 / FrameGen hook + smart OpenIV bypass",
     )
 
     replace_once(

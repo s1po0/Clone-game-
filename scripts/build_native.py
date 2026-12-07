@@ -44,6 +44,8 @@ STUBS = {
         void *memcpy(void *d, const void *s, unsigned long n) { return d; }
         int pthread_mutex_lock(void *m) { return 0; }
         int pthread_mutex_unlock(void *m) { return 0; }
+        int mprotect(void *a, unsigned long l, int p) { return 0; }
+        long sysconf(int n) { return 4096; }
     """,
     "libdl.so": """
         void *dlsym(void *h, const char *s) { return 0; }
