@@ -35,14 +35,20 @@ def verify_apk_dex(apk_path: Path) -> int:
                 dex_files.append((name, DexBackedDexFile(Opcodes.forApi(34), data)))
 
     defined_classes = set()
+    class_dex_origin = {}
+    duplicate_classes = []
     defined_methods = {}
     defined_fields = {}
     super_map = {}
     iface_map = {}
 
-    for _, dex in dex_files:
+    for dex_name, dex in dex_files:
         for cls in dex.getClasses():
             ctype = str(cls.getType())
+            if ctype in class_dex_origin:
+                duplicate_classes.append((ctype, class_dex_origin[ctype], dex_name))
+                continue
+            class_dex_origin[ctype] = dex_name
             defined_classes.add(ctype)
             sup = cls.getSuperclass()
             if sup:
@@ -454,17 +460,17 @@ def verify_apk_dex(apk_path: Path) -> int:
         return sorted(set(errors))
 
     patched_prefixes = (
-        "Lcom/thegwchr/fuzzy/S23UltraOptimizer",
-        "Lcom/thegwchr/fuzzy/LauncherActivity",
-        "Lcom/thegwchr/fuzzy/GTAVNativeActivity",
-        "Lcom/thegwchr/fuzzy/NSAutoPause",
-        "Lcom/thegwchr/fuzzy/NSApplication",
+        "Lcom/thegwchr/",
+        "Lro/stefan/",
         "Lcom/openiv/",
     )
 
     total_classes = 0
     total_methods = 0
     errors_found = []
+
+    for ctype, d1, d2 in duplicate_classes:
+        errors_found.append((f"{d1}+{d2}", ctype, [f"Duplicate class definition across {d1} and {d2}"]))
 
     for dex_name, dex in dex_files:
         for cls in dex.getClasses():
@@ -488,6 +494,6 @@ def verify_apk_dex(apk_path: Path) -> int:
 
 
 if __name__ == "__main__":
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("releases/GTAV_Mobile_S23Ultra_Optimized_v1.61.1.apk")
+    target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("releases/GTAV_Mobile_S23Ultra_Optimized_v1.73.0.apk")
     rc = verify_apk_dex(target)
     sys.exit(1 if rc > 0 else 0)

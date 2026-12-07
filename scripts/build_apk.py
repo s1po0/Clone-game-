@@ -19,7 +19,7 @@ APK_DIR = "/tmp/apk293"
 RAW_APK = "/tmp/gtav_s23u_unaligned.apk"
 ALIGNED_APK = "/tmp/gtav_s23u_aligned.apk"
 KEYSTORE = "/tmp/s23u_release.jks"
-OUT_APK = os.path.join(REPO_ROOT, "releases", "GTAV_Mobile_S23Ultra_Optimized_v1.61.1.apk")
+OUT_APK = os.path.join(REPO_ROOT, "releases", "GTAV_Mobile_S23Ultra_Optimized_v1.73.0.apk")
 
 APKTOOL_JAR = "/tmp/tools/signers/postar-apktool-node-0.3.4.tgz/package/lib/apktool.jar"
 APKSIGNER_JAR = "/tmp/tools/signers/postar-apktool-node-0.3.4.tgz/package/lib/apksigner.jar"
@@ -144,7 +144,7 @@ def main() -> None:
     verify_alignment(OUT_APK)
     subprocess.run([sys.executable, os.path.join(REPO_ROOT, "scripts", "verify_dex.py"), OUT_APK], check=True)
     out = subprocess.check_output([
-        java, "-jar", APKSIGNER_JAR, "verify", "--verbose", "--print-certs", OUT_APK
+        java, "-jar", APKSIGNER_JAR, "verify", "--min-sdk-version", "24", "--verbose", "--print-certs", OUT_APK
     ], text=True)
     print(out)
     print(f"SUCCESS: {OUT_APK} ({os.path.getsize(OUT_APK):,} bytes)")

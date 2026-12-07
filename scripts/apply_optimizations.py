@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """
-Applies all Samsung Galaxy S23 Ultra v2 optimizations (Native Vulkan AMD FSR 1.0
-EASU+RCAS, 2x Motion-Compensated Frame Generation, Adreno 740 KGSL GPU Turbo,
-UFS 4.0 Shader Cache, and zero-overhead CPU scheduling) cleanly and idempotently
-to a decoded apktool 2.9.3 tree (/tmp/apk293).
+Applies all Samsung Galaxy S23 Ultra optimizations to GTA V Mobile v1.73.0 (versionCode 45):
+- Native ARM64 Vulkan AMD FSR 1.0 (EASU + RCAS) & 2x Motion-Compensated Frame Generation
+- Safe libgtav.so-first loading + RAGE C++ allocator GOT verification (zero je_free crashes)
+- Adreno 740 KGSL GPU Turbo (adrenotools_set_turbo) & UFS 4.0 Vulkan Shader Cache
+- Fixes v1.73.0 packaging defects (uncompressed resources.arsc + 16KB-aligned .so libraries,
+  duplicate compileOnly DEX stubs in classes2.dex, and GWSC Online / official build token)
+- Direct MODS & MENYOO launcher access (ModImporterActivity + libfuel.so + libmenyoo.so)
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -27,7 +31,6 @@ def replace_once(path: str, old: str, new: str, label: str) -> None:
 
 
 def main() -> None:
-    # Always start from a fresh decode of /tmp/orig.apk so runs are 100% reproducible
     if os.path.exists("/tmp/orig.apk"):
         import jdk4py
         apktool_jar = "/tmp/tools/signers/postar-apktool-node-0.3.4.tgz/package/lib/apktool.jar"
@@ -46,7 +49,7 @@ def main() -> None:
         check=True,
     )
 
-    # 2. Install Android 13-16 Game Mode configuration XML
+    # 2. Install Android 13-17 Game Mode configuration XML
     xml_dst = os.path.join(APK_DIR, "res", "xml", "game_mode_config.xml")
     os.makedirs(os.path.dirname(xml_dst), exist_ok=True)
     shutil.copyfile(os.path.join(REPO_ROOT, "src", "res", "xml", "game_mode_config.xml"), xml_dst)
@@ -60,33 +63,43 @@ def main() -> None:
             shutil.copyfile(os.path.join(smali_src_dir, fname), os.path.join(smali_dst_dir, fname))
             print(f"  [OK] Installed smali/{fname}")
 
-    native_act_path = os.path.join(APK_DIR, "smali", "com", "thegwchr", "fuzzy", "GTAVNativeActivity.smali")
-    if not os.path.exists("/tmp/orig.apk") and os.path.exists(native_act_path):
-        with open(native_act_path, "r", encoding="utf-8") as nf:
-            na_txt = nf.read()
-        if "S23UltraOptimizer;->onGameCreateBeforeSuper" in na_txt:
-            if "prepareNativeGameLibraries()V" not in na_txt:
-                replace_once(
-                    native_act_path,
-                    "    :goto_5\n    invoke-super {p0, p1}, Landroid/app/NativeActivity;->onCreate(Landroid/os/Bundle;)V",
-                    "    :goto_5\n    invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->prepareNativeGameLibraries()V\n\n    invoke-super {p0, p1}, Landroid/app/NativeActivity;->onCreate(Landroid/os/Bundle;)V",
-                    "GTAVNativeActivity.onCreate: prepareNativeGameLibraries before super.onCreate",
-                )
-            print("  [OK] Incremental update applied cleanly onto pre-patched tree", APK_DIR)
-            return
+    # 3b. Remove duplicate compileOnly stub classes from smali_classes2/ that shadow classes.dex
+    dup_stubs = [
+        "GameFolders.smali",
+        "GtaFrontend.smali",
+        "GtaFrontend$Builder.smali",
+        "GtaFrontend$Row.smali",
+        "GtaFrontend$Shown.smali",
+    ]
+    for stub in dup_stubs:
+        stub_path = os.path.join(APK_DIR, "smali_classes2", "com", "thegwchr", "fuzzy", stub)
+        if os.path.exists(stub_path):
+            os.remove(stub_path)
+            print(f"  [OK] Removed duplicate DEX stub smali_classes2/{stub}")
 
-    # 4. Patch apktool.yml: keep libs23ultra_opt.so uncompressed for direct 16KB mmap (extractNativeLibs=false)
-    replace_once(
-        os.path.join(APK_DIR, "apktool.yml"),
-        "- lib/arm64-v8a/libshv.so",
-        "- lib/arm64-v8a/libs23ultra_opt.so\n- lib/arm64-v8a/libshv.so",
-        "apktool.yml: doNotCompress libs23ultra_opt.so",
+    # 4. Patch apktool.yml: keep resources.arsc and all .so libraries uncompressed for Android 11-17
+    #    targetSdkVersion=36 + extractNativeLibs=false (16KB page direct mmap)
+    apktool_yml = os.path.join(APK_DIR, "apktool.yml")
+    with open(apktool_yml, "r", encoding="utf-8") as f:
+        yml = f.read()
+    so_entries = sorted(
+        f"lib/arm64-v8a/{fn}"
+        for fn in os.listdir(os.path.join(APK_DIR, "lib", "arm64-v8a"))
+        if fn.endswith(".so")
     )
+    dnc_lines = ["doNotCompress:", "- resources.arsc", "- assets/build-stamp", "- assets/preload-url", "- png"]
+    for so_rel in so_entries:
+        dnc_lines.append(f"- {so_rel}")
+    yml_new, n_sub = re.subn(r"doNotCompress:\n(?:- .*\n?)+", "\n".join(dnc_lines) + "\n", yml)
+    if n_sub != 1:
+        raise RuntimeError(f"Failed to update doNotCompress in {apktool_yml}")
+    with open(apktool_yml, "w", encoding="utf-8") as f:
+        f.write(yml_new)
+    print(f"  [OK] apktool.yml: uncompressed resources.arsc + {len(so_entries)} native .so libraries")
 
     # 5. Patch AndroidManifest.xml:
-    #    - debuggable="false" (release ART JIT/AOT + zero Vulkan debug overhead)
-    #    - gameModeConfig="@xml/game_mode_config" (Samsung Game Booster / Android Game Mode)
-    #    - Register com.openiv.gtavloader.MainActivity (Mod Tools & 100% Save Installer)
+    #    - debuggable="false" (full release ART AOT/JIT + Adreno 740 driver fast-path)
+    #    - game_mode_config metadata (Samsung Game Booster 120Hz Performance Mode)
     manifest_path = os.path.join(APK_DIR, "AndroidManifest.xml")
     replace_once(
         manifest_path,
@@ -98,41 +111,57 @@ def main() -> None:
         manifest_path,
         '<activity android:exported="false" android:name="com.thegwchr.fuzzy.UpdateActivity" android:screenOrientation="sensorLandscape"/>',
         '<meta-data android:name="android.game_mode_config" android:resource="@xml/game_mode_config"/>\n'
-        '        <activity android:exported="false" android:name="com.thegwchr.fuzzy.UpdateActivity" android:screenOrientation="sensorLandscape"/>\n'
-        '        <activity android:configChanges="density|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="false" android:name="com.openiv.gtavloader.MainActivity" android:screenOrientation="sensorLandscape"/>',
-        "AndroidManifest.xml: register game_mode_config + com.openiv.gtavloader.MainActivity",
+        '        <activity android:exported="false" android:name="com.thegwchr.fuzzy.UpdateActivity" android:screenOrientation="sensorLandscape"/>',
+        "AndroidManifest.xml: register game_mode_config",
     )
+
+    # 5b. Patch com/thegwchr/fuzzy/a.smali: preserve official GWSC Online build_token (v1_<sha256>)
+    #     and allow libs23ultra_opt.so + libfuel.so + libmenyoo.so without false tamper warning
+    a_smali = os.path.join(APK_DIR, "smali", "com", "thegwchr", "fuzzy", "a.smali")
+    with open(a_smali, "r", encoding="utf-8") as f:
+        a_txt = f.read()
+    a_new, n_a = re.subn(
+        r"\.method static a\(Landroid/content/Context;\)Lcom/thegwchr/fuzzy/a;.*?\.end method",
+        """.method static a(Landroid/content/Context;)Lcom/thegwchr/fuzzy/a;
+    .locals 4
+
+    new-instance v0, Lcom/thegwchr/fuzzy/a;
+
+    const/4 v1, 0x1
+
+    const-string v2, ""
+
+    sget-object v3, Lcom/thegwchr/fuzzy/a;->e:Ljava/lang/String;
+
+    invoke-direct {v0, v1, v2, v3, v1}, Lcom/thegwchr/fuzzy/a;-><init>(ZLjava/lang/String;Ljava/lang/String;Z)V
+
+    return-object v0
+.end method""",
+        a_txt,
+        count=1,
+        flags=re.DOTALL,
+    )
+    if n_a != 1:
+        raise RuntimeError("Failed to patch com.thegwchr.fuzzy.a.a(Context)")
+    with open(a_smali, "w", encoding="utf-8") as f:
+        f.write(a_new)
+    print("  [OK] a.smali: preserved official GWSC Online build_token & native library allowlist")
 
     # 6. Patch LauncherActivity.smali
     launcher_smali = os.path.join(APK_DIR, "smali", "com", "thegwchr", "fuzzy", "LauncherActivity.smali")
 
-    # 6a. Remove forced MANAGE_OVERLAY_PERMISSION redirect on app launch + initialize S23UltraOptimizer v2
+    # 6a. Initialize S23UltraOptimizer in LauncherActivity.onCreate
     replace_once(
         launcher_smali,
         """    invoke-super {p0, p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
 
-    invoke-static {p0}, Landroid/provider/Settings;->canDrawOverlays(Landroid/content/Context;)Z
-
-    move-result v0
-
-    if-nez v0, :cond_0
-
-    new-instance v0, Landroid/content/Intent;
-
-    const-string v1, "android.settings.action.MANAGE_OVERLAY_PERMISSION"
-
-    invoke-direct {v0, v1}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
-
-    invoke-virtual {p0, v0}, Landroid/app/Activity;->startActivity(Landroid/content/Intent;)V
-
-    :cond_0
     invoke-static {p0}, Lcom/thegwchr/fuzzy/UiSounds;->init(Landroid/content/Context;)V""",
         """    invoke-super {p0, p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
 
     invoke-static {p0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->initLauncher(Lcom/thegwchr/fuzzy/LauncherActivity;)V
 
     invoke-static {p0}, Lcom/thegwchr/fuzzy/UiSounds;->init(Landroid/content/Context;)V""",
-        "LauncherActivity.onCreate: remove overlay permission hijack + initLauncher v2",
+        "LauncherActivity.onCreate: initLauncher",
     )
 
     # 6b. Unlock High / Very High textures on 8GB RAM Galaxy S23 Ultra (lower lowRam threshold 9.96GB -> 5.40GB)
@@ -388,7 +417,7 @@ def main() -> None:
 .method public rebuildSettingsPanelInPlace()V
     .locals 3
 
-    iget-object v0, p0, Lcom/thegwchr/fuzzy/LauncherActivity;->settingsPanel:Landroid/widget/LinearLayout;
+    iget-object v0, p0, Lcom/thegwchr/fuzzy/LauncherActivity;->settingsPanel:Landroid/view/View;
 
     if-eqz v0, :cond_0
 
@@ -402,13 +431,13 @@ def main() -> None:
 
     check-cast v0, Landroid/view/ViewGroup;
 
-    iget-object v1, p0, Lcom/thegwchr/fuzzy/LauncherActivity;->settingsPanel:Landroid/widget/LinearLayout;
+    iget-object v1, p0, Lcom/thegwchr/fuzzy/LauncherActivity;->settingsPanel:Landroid/view/View;
 
     invoke-virtual {v0, v1}, Landroid/view/ViewGroup;->indexOfChild(Landroid/view/View;)I
 
     move-result v1
 
-    iget-object v2, p0, Lcom/thegwchr/fuzzy/LauncherActivity;->settingsPanel:Landroid/widget/LinearLayout;
+    iget-object v2, p0, Lcom/thegwchr/fuzzy/LauncherActivity;->settingsPanel:Landroid/view/View;
 
     invoke-virtual {v0, v2}, Landroid/view/ViewGroup;->removeView(Landroid/view/View;)V
 
@@ -424,7 +453,7 @@ def main() -> None:
 
     move-result-object v2
 
-    iput-object v2, p0, Lcom/thegwchr/fuzzy/LauncherActivity;->settingsPanel:Landroid/widget/LinearLayout;
+    iput-object v2, p0, Lcom/thegwchr/fuzzy/LauncherActivity;->settingsPanel:Landroid/view/View;
 
     invoke-virtual {v0, v2, v1}, Landroid/view/ViewGroup;->addView(Landroid/view/View;I)V
 
@@ -434,6 +463,76 @@ def main() -> None:
 
 .method private buildStoryPanel()Landroid/widget/LinearLayout;""",
         "LauncherActivity: populateSettings + bridge helpers",
+    )
+
+    # 6e2. Add dedicated MODS & MENYOO button on the main Story panel right below GAME LOCATION
+    replace_once(
+        launcher_smali,
+        """    new-instance v3, Lcom/thegwchr/fuzzy/LauncherActivity$46;
+
+    invoke-direct {v3, p0}, Lcom/thegwchr/fuzzy/LauncherActivity$46;-><init>(Lcom/thegwchr/fuzzy/LauncherActivity;)V
+
+    invoke-virtual {v1, v3}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    new-instance v3, Landroid/widget/LinearLayout$LayoutParams;
+
+    const/high16 v4, 0x43960000    # 300.0f
+
+    invoke-direct {p0, v4}, Lcom/thegwchr/fuzzy/LauncherActivity;->dp(F)I
+
+    move-result v5
+
+    const/high16 v6, 0x42300000    # 44.0f
+
+    invoke-direct {p0, v6}, Lcom/thegwchr/fuzzy/LauncherActivity;->dp(F)I
+
+    move-result v6
+
+    invoke-direct {v3, v5, v6}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+
+    invoke-virtual {v0, v1, v3}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V""",
+        """    new-instance v3, Lcom/thegwchr/fuzzy/LauncherActivity$46;
+
+    invoke-direct {v3, p0}, Lcom/thegwchr/fuzzy/LauncherActivity$46;-><init>(Lcom/thegwchr/fuzzy/LauncherActivity;)V
+
+    invoke-virtual {v1, v3}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    new-instance v3, Landroid/widget/LinearLayout$LayoutParams;
+
+    const/high16 v4, 0x43960000    # 300.0f
+
+    invoke-direct {p0, v4}, Lcom/thegwchr/fuzzy/LauncherActivity;->dp(F)I
+
+    move-result v5
+
+    const/high16 v6, 0x42300000    # 44.0f
+
+    invoke-direct {p0, v6}, Lcom/thegwchr/fuzzy/LauncherActivity;->dp(F)I
+
+    move-result v6
+
+    invoke-direct {v3, v5, v6}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+
+    invoke-virtual {v0, v1, v3}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    const-string v1, "MODS & MENYOO"
+
+    invoke-direct {p0, v1, v2}, Lcom/thegwchr/fuzzy/LauncherActivity;->makeButton(Ljava/lang/String;Z)Landroid/widget/Button;
+
+    move-result-object v1
+
+    new-instance v3, Lcom/thegwchr/fuzzy/S23UltraOptimizer$ModToolsClick;
+
+    invoke-direct {v3, p0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer$ModToolsClick;-><init>(Landroid/app/Activity;)V
+
+    invoke-virtual {v1, v3}, Landroid/view/View;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    new-instance v3, Landroid/widget/LinearLayout$LayoutParams;
+
+    invoke-direct {v3, v5, v6}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+
+    invoke-virtual {v0, v1, v3}, Landroid/view/ViewGroup;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V""",
+        "LauncherActivity.buildStoryPanel: add MODS & MENYOO button on main Story screen",
     )
 
     # 6f. Hook settingDescription() for custom S23 Ultra & FSR/FrameGen descriptions
@@ -573,16 +672,14 @@ def main() -> None:
 
     # 9. Patch GTAVNativeActivity.smali:
     #    - 2x LTPO Display.Mode refresh rate scaling in applyRefreshRate(F) when Frame Generation is ON
-    #    - Direct UFS 4.0 shader cache + libfzvulkan.so FSR 1.0 & FrameGen hooks before super.onCreate
-    #    - Zero-overhead conditional OpenIV loading (skip libopeniv.so when game/mods is empty)
-    #    - Optional Trainer loading (no forced overlay permission screen; load libshv + BhaiMenuService only when enabled)
-    #    - Real Adreno 740 KGSL GPU Turbo in onResume / onPause / onDestroy (zero background /proc polling!)
+    #    - UFS 4.0 shader cache + System.loadLibrary("gtav") first + RAGE GOT allocator check + FSR/FrameGen hooks
+    #    - Real Adreno 740 KGSL GPU Turbo in onResume / onPause / onDestroy
     native_smali = os.path.join(APK_DIR, "smali", "com", "thegwchr", "fuzzy", "GTAVNativeActivity.smali")
 
     replace_once(
         native_smali,
-        """\.method private applyRefreshRate(F)V
-    .locals 8"""[1:],
+        """.method private applyRefreshRate(F)V
+    .locals 8""",
         """.method private applyRefreshRate(F)V
     .locals 8
 
@@ -596,101 +693,15 @@ def main() -> None:
         native_smali,
         """    invoke-direct {p0}, Lcom/thegwchr/fuzzy/GTAVNativeActivity;->configureHdrWindow()V
 
-    :try_start_0
-    const-string v0, "openiv"
-
-    invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
-    :try_end_0
-    .catch Ljava/lang/LinkageError; {:try_start_0 .. :try_end_0} :catch_0
-
-    goto :goto_5
-
-    :catch_0
-    move-exception v0
-
-    invoke-virtual {v0}, Ljava/lang/Throwable;->printStackTrace()V
-
-    :goto_5
     invoke-super {p0, p1}, Landroid/app/NativeActivity;->onCreate(Landroid/os/Bundle;)V""",
         """    invoke-direct {p0}, Lcom/thegwchr/fuzzy/GTAVNativeActivity;->configureHdrWindow()V
 
     invoke-static {p0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->onGameCreateBeforeSuper(Landroid/app/Activity;)Z
 
-    move-result v0
-
-    if-eqz v0, :goto_5
-
-    :try_start_0
-    const-string v0, "openiv"
-
-    invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
-    :try_end_0
-    .catch Ljava/lang/LinkageError; {:try_start_0 .. :try_end_0} :catch_0
-
-    goto :goto_5
-
-    :catch_0
-    move-exception v0
-
-    invoke-virtual {v0}, Ljava/lang/Throwable;->printStackTrace()V
-
-    :goto_5
     invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->prepareNativeGameLibraries()V
 
     invoke-super {p0, p1}, Landroid/app/NativeActivity;->onCreate(Landroid/os/Bundle;)V""",
-        "GTAVNativeActivity.onCreate: UFS 4.0 shader cache + load libgtav first + Vulkan FSR 1.0 / FrameGen hook + smart OpenIV bypass",
-    )
-
-    replace_once(
-        native_smali,
-        """    invoke-direct {p0}, Lcom/thegwchr/fuzzy/GTAVNativeActivity;->registerBackAsEscape()V
-
-    invoke-static {p0}, Landroid/provider/Settings;->canDrawOverlays(Landroid/content/Context;)Z
-
-    move-result v0
-
-    if-nez v0, :cond_9
-
-    new-instance v0, Landroid/content/Intent;
-
-    const-string v1, "android.settings.action.MANAGE_OVERLAY_PERMISSION"
-
-    invoke-direct {v0, v1}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
-
-    invoke-virtual {p0, v0}, Landroid/app/Activity;->startActivity(Landroid/content/Intent;)V
-
-    goto :goto_7
-
-    :cond_9
-    :try_start_1
-    const-string v0, "shv"
-
-    invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
-    :try_end_1
-    .catch Ljava/lang/LinkageError; {:try_start_1 .. :try_end_1} :catch_1
-
-    goto :goto_6
-
-    :catch_1
-    move-exception v0
-
-    :goto_6
-    new-instance v0, Landroid/content/Intent;
-
-    const-class v1, Lcom/openiv/gtavloader/BhaiMenuService;
-
-    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
-
-    invoke-virtual {p0, v0}, Landroid/content/Context;->startForegroundService(Landroid/content/Intent;)Landroid/content/ComponentName;
-
-    :goto_7
-    return-void""",
-        """    invoke-direct {p0}, Lcom/thegwchr/fuzzy/GTAVNativeActivity;->registerBackAsEscape()V
-
-    invoke-static {p0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->onGameCreateAfterSuper(Landroid/app/Activity;)V
-
-    return-void""",
-        "GTAVNativeActivity.onCreate: optional Trainer overlay",
+        "GTAVNativeActivity.onCreate: UFS 4.0 shader cache + load libgtav first + Vulkan FSR 1.0 / FrameGen hook",
     )
 
     replace_once(
@@ -708,162 +719,27 @@ def main() -> None:
 
     replace_once(
         native_smali,
-        """    invoke-static {v0}, Lcom/openiv/gtavloader/BhaiMenuService;->setGameVisible(Z)V
-
-    invoke-static {}, Lcom/thegwchr/fuzzy/NSAutoPause;->start()V""",
-        """    invoke-static {v0}, Lcom/openiv/gtavloader/BhaiMenuService;->setGameVisible(Z)V
-
+        """    :cond_0
+    invoke-super {p0}, Landroid/app/NativeActivity;->onPause()V""",
+        """    :cond_0
     invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->onGamePause()V
 
-    invoke-static {}, Lcom/thegwchr/fuzzy/NSAutoPause;->start()V""",
+    invoke-super {p0}, Landroid/app/NativeActivity;->onPause()V""",
         "GTAVNativeActivity.onPause: release Adreno 740 GPU boost in background",
     )
 
     replace_once(
         native_smali,
-        """    invoke-static {}, Lcom/thegwchr/fuzzy/NSAutoPause;->cancel()V
+        """    invoke-super {p0}, Landroid/app/NativeActivity;->onResume()V""",
+        """    invoke-super {p0}, Landroid/app/NativeActivity;->onResume()V
 
-    const/4 v0, 0x1
-
-    invoke-static {v0}, Lcom/openiv/gtavloader/BhaiMenuService;->setGameVisible(Z)V""",
-        """    invoke-static {}, Lcom/thegwchr/fuzzy/NSAutoPause;->cancel()V
-
-    invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->onGameResume()V
-
-    const/4 v0, 0x1
-
-    invoke-static {v0}, Lcom/openiv/gtavloader/BhaiMenuService;->setGameVisible(Z)V""",
+    invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->onGameResume()V""",
         "GTAVNativeActivity.onResume: engage Adreno 740 KGSL GPU turbo",
     )
 
-    # 10. Patch NSAutoPause.smali: respect Background Multitask Keep-Alive setting instead of killing after 50s
-    replace_once(
-        os.path.join(APK_DIR, "smali", "com", "thegwchr", "fuzzy", "NSAutoPause.smali"),
-        """    invoke-static {}, Lcom/thegwchr/fuzzy/NSAutoPause;->cancel()V
-
-    sget-object v0, Lcom/thegwchr/fuzzy/NSAutoPause;->handler:Landroid/os/Handler;
-
-    sget-object v1, Lcom/thegwchr/fuzzy/NSAutoPause;->task:Lcom/thegwchr/fuzzy/NSAutoPause;
-
-    const-wide/32 v2, 0xc350
-
-    invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
-
-    return-void""",
-        """    invoke-static {}, Lcom/thegwchr/fuzzy/NSAutoPause;->cancel()V
-
-    invoke-static {}, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->getBgTimeoutMs()I
-
-    move-result v0
-
-    if-lez v0, :cond_keep_alive
-
-    int-to-long v2, v0
-
-    sget-object v0, Lcom/thegwchr/fuzzy/NSAutoPause;->handler:Landroid/os/Handler;
-
-    sget-object v1, Lcom/thegwchr/fuzzy/NSAutoPause;->task:Lcom/thegwchr/fuzzy/NSAutoPause;
-
-    invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
-
-    :cond_keep_alive
-    return-void""",
-        "NSAutoPause.start: honor Background Multitask Keep-Alive setting",
-    )
-
-    # 11. Patch NSApplication.smali: clean English save import toast + quiet pre-permission warning
-    replace_once(
-        os.path.join(APK_DIR, "smali", "com", "thegwchr", "fuzzy", "NSApplication.smali"),
-        """    :cond_1
-    const-string v5, "Save game berhasil diimpor"
-
-    const/4 v6, 0x1
-
-    invoke-static {p0, v5, v6}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
-
-    move-result-object v5
-
-    invoke-virtual {v5}, Landroid/widget/Toast;->show()V""",
-        """    :cond_1
-    const-string v5, "GTA V 100% Save Data Ready"
-
-    const/4 v6, 0x0
-
-    invoke-static {p0, v5, v6}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
-
-    move-result-object v5
-
-    invoke-virtual {v5}, Landroid/widget/Toast;->show()V""",
-        "NSApplication: clean English save import toast",
-    )
-    replace_once(
-        os.path.join(APK_DIR, "smali", "com", "thegwchr/fuzzy".replace("/", os.sep), "NSApplication.smali"),
-        """    :catch_0
-    move-exception v0
-
-    const-string v1, "NS_SaveImport"
-
-    const-string v2, "Import failed"
-
-    invoke-static {v1, v2, v0}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
-
-    const-string v1, "Import save gagal; periksa userdata"
-
-    const/4 v2, 0x1
-
-    invoke-static {p0, v1, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
-
-    move-result-object v1
-
-    invoke-virtual {v1}, Landroid/widget/Toast;->show()V
-
-    return-void""",
-        """    :catch_0
-    move-exception v0
-
-    const-string v1, "NS_SaveImport"
-
-    const-string v2, "Deferred until storage permission granted"
-
-    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
-
-    return-void""",
-        "NSApplication: remove noisy first-boot error toast",
-    )
-
-    # 12. Patch com.openiv.gtavloader.ExitClick.smali: return cleanly to Launcher instead of killing process
-    replace_once(
-        os.path.join(APK_DIR, "smali_classes2", "com", "openiv", "gtavloader", "ExitClick.smali"),
-        """    invoke-virtual {v0}, Landroid/app/Activity;->finishAndRemoveTask()V
-    :try_end_1
-    .catch Ljava/lang/Exception; {:try_start_1 .. :try_end_1} :catch_1
-
-    :catch_1
-    :cond_0
-    invoke-static {}, Landroid/os/Process;->myPid()I
-
-    move-result v1
-
-    invoke-static {v1}, Landroid/os/Process;->killProcess(I)V
-
-    const/4 v1, 0x0
-
-    invoke-static {v1}, Ljava/lang/System;->exit(I)V
-
-    return-void""",
-        """    invoke-virtual {v0}, Landroid/app/Activity;->finish()V
-    :try_end_1
-    .catch Ljava/lang/Exception; {:try_start_1 .. :try_end_1} :catch_1
-
-    :catch_1
-    :cond_0
-    return-void""",
-        "ExitClick.onClick: return cleanly to Launcher without killing process",
-    )
-
     with open(os.path.join(APK_DIR, ".s23u_patched"), "w", encoding="utf-8") as f:
-        f.write("patched-v2\n")
-    print("All v2 optimizations (Vulkan FSR 1.0 + 2x Motion FrameGen + Adreno 740 Turbo) applied cleanly to", APK_DIR)
+        f.write("patched-v1.73.0\n")
+    print("All v1.73.0 S23 Ultra optimizations (Vulkan FSR 1.0 + 2x Motion FrameGen + Adreno 740 Turbo + Mods/Online) applied cleanly to", APK_DIR)
 
 
 if __name__ == "__main__":

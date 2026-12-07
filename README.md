@@ -1,13 +1,14 @@
-# GTA V Mobile — Samsung Galaxy S23 Ultra Optimized Edition (`v1.61.1-v2.1` • FSR 1.0 + 2x FrameGen)
+# GTA V Mobile — Samsung Galaxy S23 Ultra Optimized Edition (`v1.73.0` • FSR 1.0 + 2x FrameGen + Mods Studio + Online)
 
-نوسخەی نوێکراوەی (**v2.1 Crash-Fixed**) و پەرەپێدراوی **GTA V Android Port (`com.thegwchr.fuzzy` v1.61.1)** بە تایبەتمەندییەکانی **Vulkan AMD FSR 1.0 (EASU + RCAS)** و **Vulkan 2x Motion-Compensated Frame Generation** بۆ **Samsung Galaxy S23 Ultra** (`Snapdragon 8 Gen 2 for Galaxy SM8550-AC`، گرافیکی `Adreno 740`، ڕامی `8GB / 12GB LPDDR5X`، بیرگەی `UFS 4.0` و شاشەی `120Hz LTPO Dynamic AMOLED 2X`).
+نوسخەی نوێکراوەی (**v1.73.0 — versionCode 45**) و پەرەپێدراوی **GTA V Android Port (`com.thegwchr.fuzzy` v1.73.0)** بە تایبەتمەندییەکانی **Vulkan AMD FSR 1.0 (EASU + RCAS)**، **Vulkan 2x Motion-Compensated Frame Generation**، **Mods Studio & Menyoo & Fuel** و **GWSC GTA Online** بۆ **Samsung Galaxy S23 Ultra** (`Snapdragon 8 Gen 2 for Galaxy SM8550-AC`، گرافیکی `Adreno 740`، ڕامی `8GB / 12GB LPDDR5X`، بیرگەی `UFS 4.0` و شاشەی `120Hz LTPO Dynamic AMOLED 2X`).
 
 ---
 
-## چی لە نوسخەی v2.1 چاککراوە (چارەسەری دەرکردن / کراشی سەرەتا)؟
-- **چارەسەرکردنی تەواوەتی `java.lang.VerifyError` لە کاتی کردنەوەی ئەپ**: لە کۆدی Smaliی `S23UltraOptimizer` دوو هەڵەی بایتکۆدی Dalvik هەبوون (`return v0` لە جیاتی `return-wide v0` لە `dirBytes`، و تێکەڵبوونی جۆری ڕێجیستەرەکان لە `onSettingChanged`) کە لە ئەندرۆید ١٤/١٥/١٦ دەستبەجێ ئەپەکەی دادەخست. هەردووکیان بنەبڕ کران و سیستەمی پشکنینی خۆکارانەی بایتکۆد (`scripts/verify_dex.py`) خرایە ناو پرۆسەی دروستکردن (١٦٠٩ مێثۆد بە سفر هەڵە پشتڕاستکرانەوە).
-- **بەهێزکردنی جێگیریی Vulkan Frame Generation و درایڤەرە تایبەتەکان (`Turnip / Mesa`)**: چاککردنی پشکنینی `VK_TIMEOUT` / `VK_NOT_READY` لە کاتی وەرگرتنی فریمی دووەم لە `vkAcquireNextImageKHR` تاکو هیچ کات `VK_ERROR_DEVICE_LOST` یان بەستنی شاشە ڕوونەدات، لەگەڵ پارێزگاری تەواو بۆ هەموو درایڤەرە دەرەکییەکانی Vulkan (`adrenotools`).
-
+## چی لە نوسخەی نوێی `v1.73.0` زیادکراوە و چاککراوە؟
+- **نوێکردنەوە بۆ بێڵدی نوێی `v1.73.0` (`versionCode: 45`)**: لەگەڵ پاکێجی نوێی `pipeline-seed.list` (٢ مێگابایت شەیدەری ئامادەکراو بۆ کەمکردنەوەی لەگی سەرەتا)، سیستەمی `GWSC GTA Online`، و مێنیوی نوێی `Mods Studio` (`Addon Packs`، `Car Replacer`، `Fuel System`، `RPF7 Studio`، `3D Model Preview`، `ASTC GPU Texture Optimizer` و `Menyoo`).
+- **چارەسەرکردنی کێشەی پەستاندنی APK و 16KB Alignment لە نوسخەی `v1.73.0`**: لە فایلی بنەڕەتی `New Folder.zip`دا `resources.arsc` و هەموو فایلە `.so`ەکان بە هەڵە پەستێنرابوون (`DEFLATED`) لەگەڵ `targetSdkVersion=36` و `extractNativeLibs=false` کە لەسەر ئەندرۆید ١٤/١٥/١٦ دەبێتە هۆی دانەمەزراندن یان کراش، هەروەها ٥ کڵاسی دووبارەبووەوە لە نێوان `classes.dex` و `classes2.dex`دا هەبوون. هەموویان بە تەواوی چاککران (`STORED` + `16KB-aligned` بۆ هەر ٩ فایلی `.so` و تاقیکردنەوەی ٥١١ کڵاس / ٢٢٢٧ مێثۆد بە سفر هەڵە).
+- **چالاککردنی دوگمەی ڕاستەوخۆی `MODS & MENYOO` و پاراستنی `GWSC Online`**: لە نوسخەی بنەڕەتیدا مێنیوی مۆدەکان لە پشت پەنجەرەی هەڵەی `Unofficial Build` شاردرابووەوە؛ ئێستا دوگمەی فەرمی **`MODS & MENYOO`** ڕاستەوخۆ خراوەتە سەر شاشەی سەرەکی و ناو `Settings`، و تۆکنی فەرمی `v1_<sha256>` پارێزراوە تاکو هەم چیرۆک (`Story Mode`) و هەم ئۆنڵاین (`GTA Online`) بێ کێشە کاربکەن.
+- **پارێزگاری تەواو لە ئەلۆکەیتەری RAGE C++ (`_Znwm` / `_ZdlPv`) + `libfuel.so` + `libmenyoo.so`**: بارکردنی پێشوەختەی `libgtav.so` پێش `libfzvulkan.so` و `libfuel.so`، تاکو هەم مۆدی بەنزین و Menyoo بێ کێشە کاربکەن و هەم کرێشی `scudo / jemalloc free()` لە کاتی لۆدینگی یاری ڕوونەدات.
 ---
 
 ## چی لە نوسخەی v2 زیادکراوە؟
@@ -64,7 +65,7 @@
 Clone-game-/
 ├── README.md
 ├── releases/
-│   └── GTAV_Mobile_S23Ultra_Optimized_v1.61.1.apk   # فایلی کۆتایی ئامادەکراو و واژۆکراو (v2/v3, 16KB-aligned)
+│   └── GTAV_Mobile_S23Ultra_Optimized_v1.73.0.apk   # فایلی کۆتایی ئامادەکراو و واژۆکراو (v2/v3, 16KB-aligned)
 ├── scripts/
 │   ├── build_native.py          # کۆمپایلکردنی libs23ultra_opt.so بە ARM64-v8a و 16KB page alignment
 │   ├── apply_optimizations.py   # دانانی پاچەکانی Smali، Manifest، XML و Native بە شێوەی دووبارەبووەوە

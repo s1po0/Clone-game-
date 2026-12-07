@@ -1738,7 +1738,7 @@
     :try_start_0
     new-instance v0, Landroid/content/Intent;
 
-    const-class v1, Lcom/openiv/gtavloader/MainActivity;
+    const-class v1, Lcom/thegwchr/fuzzy/ModImporterActivity;
 
     invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
 
@@ -2145,63 +2145,11 @@
 
     invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
 
-    const-string v2, "auto"
-
-    const-string v3, "on"
-
-    const-string v4, "off"
-
-    filled-new-array {v2, v3, v4}, [Ljava/lang/String;
-
-    move-result-object v6
-
-    const-string v2, "AUTO (FAST)"
-
-    const-string v3, "FORCE ON"
-
-    const-string v4, "OFF"
-
-    filled-new-array {v2, v3, v4}, [Ljava/lang/String;
-
-    move-result-object v7
-
-    const-string v4, "OPENIV MODS LOADER"
-
-    const-string v5, "s23_openiv"
-
-    move-object v2, p0
-
-    move-object v3, p1
-
-    invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
-
-    filled-new-array {v1, v0}, [Ljava/lang/String;
-
-    move-result-object v6
-
-    const-string v0, "OFF"
-
-    const-string v1, "ON"
-
-    filled-new-array {v0, v1}, [Ljava/lang/String;
-
-    move-result-object v7
-
-    const-string v4, "IN-GAME TRAINER OVERLAY"
-
-    const-string v5, "s23_trainer"
-
-    move-object v2, p0
-
-    move-object v3, p1
-
-    invoke-virtual/range {v2 .. v7}, Lcom/thegwchr/fuzzy/LauncherActivity;->addOptRow(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;[Ljava/lang/String;)Lcom/thegwchr/fuzzy/GtaFrontend$OptionRow;
-
     new-instance v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer$ModToolsClick;
 
     invoke-direct {v0, p0}, Lcom/thegwchr/fuzzy/S23UltraOptimizer$ModToolsClick;-><init>(Landroid/app/Activity;)V
 
-    const-string v1, "MOD MANAGER & 100% SAVE INSTALLER"
+    const-string v1, "MODS STUDIO, FUEL & MENYOO MANAGER"
 
     invoke-virtual {p0, p1, v1, v0}, Lcom/thegwchr/fuzzy/LauncherActivity;->addActionRow(Landroid/widget/LinearLayout;Ljava/lang/String;Landroid/view/View$OnClickListener;)Lcom/thegwchr/fuzzy/GtaFrontend$Row;
 
@@ -2650,7 +2598,7 @@
 .end method
 
 .method public static onGameCreateAfterSuper(Landroid/app/Activity;)V
-    .locals 4
+    .locals 1
 
     sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sNativeLoaded:Z
 
@@ -2663,76 +2611,6 @@
 
     :catchall_hooks
     :cond_hooks_done
-    sget-boolean v0, Lcom/thegwchr/fuzzy/S23UltraOptimizer;->sTrainer:Z
-
-    if-nez v0, :cond_0
-
-    return-void
-
-    :cond_0
-    invoke-static {p0}, Landroid/provider/Settings;->canDrawOverlays(Landroid/content/Context;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_1
-
-    :try_start_0
-    const-string v0, "shv"
-
-    invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    :catchall_0
-    :try_start_1
-    new-instance v0, Landroid/content/Intent;
-
-    const-class v1, Lcom/openiv/gtavloader/BhaiMenuService;
-
-    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
-
-    invoke-virtual {p0, v0}, Landroid/content/Context;->startForegroundService(Landroid/content/Intent;)Landroid/content/ComponentName;
-    :try_end_1
-    .catchall {:try_start_1 .. :try_end_1} :catchall_1
-
-    :catchall_1
-    return-void
-
-    :cond_1
-    :try_start_2
-    new-instance v0, Landroid/content/Intent;
-
-    const-string v1, "android.settings.action.MANAGE_OVERLAY_PERMISSION"
-
-    new-instance v2, Ljava/lang/StringBuilder;
-
-    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
-
-    const-string v3, "package:"
-
-    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    invoke-virtual {p0}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
-
-    move-result-object v3
-
-    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-
-    move-result-object v2
-
-    invoke-static {v2}, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;
-
-    move-result-object v2
-
-    invoke-direct {v0, v1, v2}, Landroid/content/Intent;-><init>(Ljava/lang/String;Landroid/net/Uri;)V
-
-    invoke-virtual {p0, v0}, Landroid/app/Activity;->startActivity(Landroid/content/Intent;)V
-    :try_end_2
-    .catchall {:try_start_2 .. :try_end_2} :catchall_2
-
-    :catchall_2
     return-void
 .end method
 
