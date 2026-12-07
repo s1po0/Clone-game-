@@ -140,8 +140,9 @@ def main() -> None:
         ALIGNED_APK,
     ], check=True)
 
-    print("=== [5/5] Verifying Final Signed APK ===")
+    print("=== [5/5] Verifying Final Signed APK & Dalvik Bytecode ===")
     verify_alignment(OUT_APK)
+    subprocess.run([sys.executable, os.path.join(REPO_ROOT, "scripts", "verify_dex.py"), OUT_APK], check=True)
     out = subprocess.check_output([
         java, "-jar", APKSIGNER_JAR, "verify", "--verbose", "--print-certs", OUT_APK
     ], text=True)

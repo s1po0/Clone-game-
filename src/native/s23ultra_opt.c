@@ -649,7 +649,22 @@ static VkResult hook_vkCreateDevice(
         real_vkGetPhysicalDeviceMemoryProperties(physicalDevice, &g_mem_props);
     }
 
-#define RESOLVE_DEV(fn) real_##fn = (PFN_##fn)real_vkGetDeviceProcAddr(dev, #fn)
+    if (!real_vkGetDeviceProcAddr && g_instance && real_vkGetInstanceProcAddr) {
+        real_vkGetDeviceProcAddr = (PFN_vkGetDeviceProcAddr)real_vkGetInstanceProcAddr(g_instance, "vkGetDeviceProcAddr");
+    }
+    if (!real_vkGetDeviceProcAddr) {
+        LOGW("vkGetDeviceProcAddr unavailable; FSR/FG disabled");
+        return res;
+    }
+
+    int missing_procs = 0;
+#define RESOLVE_DEV(fn) do { \
+    real_##fn = (PFN_##fn)real_vkGetDeviceProcAddr(dev, #fn); \
+    if (!real_##fn && g_instance && real_vkGetInstanceProcAddr) { \
+        real_##fn = (PFN_##fn)real_vkGetInstanceProcAddr(g_instance, #fn); \
+    } \
+    if (!real_##fn) { missing_procs++; } \
+} while (0)
     RESOLVE_DEV(vkDestroyDevice);
     RESOLVE_DEV(vkGetDeviceQueue);
     RESOLVE_DEV(vkCreateSwapchainKHR);
@@ -708,6 +723,11 @@ static VkResult hook_vkCreateDevice(
     RESOLVE_DEV(vkWaitForFences);
     RESOLVE_DEV(vkResetFences);
 #undef RESOLVE_DEV
+
+    if (missing_procs > 0) {
+        LOGW("Missing %d Vulkan device procs; FSR/FG disabled", missing_procs);
+        return res;
+    }
 
     /* Create shared sampler, descriptor set layout, pipeline layout, and SPIR-V shader modules */
     VkSamplerCreateInfo sci;
@@ -926,9 +946,16 @@ static VkResult hook_vkCreateSwapchainKHR(
     uint32_t out_w = game_w;
     uint32_t out_h = game_h;
     if (g_fsr_mode > 0) {
-        if (g_target_out_w >= game_w && g_target_out_h >= game_h) {
-            out_w = g_target_out_w;
-            out_h = g_target_out_h;
+        uint32_t target_w = g_target_out_w;
+        uint32_t target_h = g_target_out_h;
+        if (target_w > 0 && target_h > 0 && ((game_w < game_h) != (target_w < target_h))) {
+            uint32_t tmp = target_w;
+            target_w = target_h;
+            target_h = tmp;
+        }
+        if (target_w >= game_w && target_h >= game_h) {
+            out_w = target_w;
+            out_h = target_h;
         } else {
             float scale = fsr_scale_factor(g_fsr_mode);
             out_w = ((uint32_t)((float)game_w * scale + 0.5f)) & ~1u;
@@ -1265,7 +1292,7 @@ static VkResult hook_vkAcquireNextImageKHR(
 
     uint32_t real_idx = 0;
     VkResult res = real_vkAcquireNextImageKHR(device, swapchain, timeout, semaphore, fence, &real_idx);
-    if (res < 0) {
+    if (res != VK_SUCCESS && res != VK_SUBOPTIMAL_KHR) {
         return res;
     }
 
@@ -1527,10 +1554,10 @@ static VkResult hook_vkQueuePresentKHR(VkQueue queue, const VkPresentInfoKHR *pP
 
     uint32_t real_idx_b = 0;
     VkResult res_acq = real_vkAcquireNextImageKHR(
-        dev, sc->swapchain, 40000000ULL /* 40ms */,
+        dev, sc->swapchain, 250000000ULL /* 250ms */,
         sc->fg_acquire_sems[r_b], NULL, &real_idx_b
     );
-    if (res_acq < 0 || real_idx_b >= sc->image_count) {
+    if ((res_acq != VK_SUCCESS && res_acq != VK_SUBOPTIMAL_KHR) || real_idx_b >= sc->image_count) {
         sc->has_history = 0;
         return (res_acq == VK_ERROR_OUT_OF_DATE_KHR) ? res_acq : res_a;
     }
@@ -1625,14 +1652,14 @@ static void **decode_fzvulkan_bss_slot(void *stub_addr) {
     return (void **)(page + off);
 }
 
-static int hook_fz_slot(void *fz_handle, const char *name, void *hook_fn, void **out_orig) {
+static int hook_fz_slot(void *fz_handle, const char *name, void *hook_fn, void **out_orig, int require_orig) {
     void *sym = dlsym(fz_handle, name);
     void **slot = decode_fzvulkan_bss_slot(sym);
-    if (!slot || !*slot) {
+    if (!slot || (require_orig && !*slot)) {
         LOGW("Could not locate initialized .bss slot for %s (sym=%p, slot=%p)", name, sym, (void *)slot);
         return -1;
     }
-    if (out_orig && !*out_orig) {
+    if (out_orig && !*out_orig && *slot) {
         *out_orig = *slot;
     }
     __atomic_store_n(slot, hook_fn, __ATOMIC_SEQ_CST);
@@ -1658,25 +1685,23 @@ static void install_fzvulkan_hooks_locked(void) {
     (void)fz_gipa(NULL, "vkEnumerateInstanceVersion");
 
     void *orig_gipa = NULL;
-    if (hook_fz_slot(fz, "vkGetInstanceProcAddr", (void *)hook_vkGetInstanceProcAddr, &orig_gipa) != 0) {
+    if (hook_fz_slot(fz, "vkGetInstanceProcAddr", (void *)hook_vkGetInstanceProcAddr, &orig_gipa, 1) != 0) {
         return;
     }
     real_vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)orig_gipa;
     real_vkCreateInstance = (PFN_vkCreateInstance)real_vkGetInstanceProcAddr(NULL, "vkCreateInstance");
 
-    void *dummy = NULL;
-    hook_fz_slot(fz, "vkCreateInstance", (void *)hook_vkCreateInstance, (void **)&real_vkCreateInstance);
-    hook_fz_slot(fz, "vkCreateDevice", (void *)hook_vkCreateDevice, (void **)&real_vkCreateDevice);
-    hook_fz_slot(fz, "vkDestroyDevice", (void *)hook_vkDestroyDevice, (void **)&real_vkDestroyDevice);
-    hook_fz_slot(fz, "vkGetDeviceProcAddr", (void *)hook_vkGetDeviceProcAddr, (void **)&real_vkGetDeviceProcAddr);
-    hook_fz_slot(fz, "vkCreateRenderPass", (void *)hook_vkCreateRenderPass, (void **)&real_vkCreateRenderPass);
-    hook_fz_slot(fz, "vkCmdPipelineBarrier", (void *)hook_vkCmdPipelineBarrier, (void **)&real_vkCmdPipelineBarrier);
-    hook_fz_slot(fz, "vkCreateSwapchainKHR", (void *)hook_vkCreateSwapchainKHR, (void **)&real_vkCreateSwapchainKHR);
-    hook_fz_slot(fz, "vkDestroySwapchainKHR", (void *)hook_vkDestroySwapchainKHR, (void **)&real_vkDestroySwapchainKHR);
-    hook_fz_slot(fz, "vkGetSwapchainImagesKHR", (void *)hook_vkGetSwapchainImagesKHR, (void **)&real_vkGetSwapchainImagesKHR);
-    hook_fz_slot(fz, "vkAcquireNextImageKHR", (void *)hook_vkAcquireNextImageKHR, (void **)&real_vkAcquireNextImageKHR);
-    hook_fz_slot(fz, "vkQueuePresentKHR", (void *)hook_vkQueuePresentKHR, (void **)&real_vkQueuePresentKHR);
-    (void)dummy;
+    hook_fz_slot(fz, "vkCreateInstance", (void *)hook_vkCreateInstance, (void **)&real_vkCreateInstance, 0);
+    hook_fz_slot(fz, "vkCreateDevice", (void *)hook_vkCreateDevice, (void **)&real_vkCreateDevice, 0);
+    hook_fz_slot(fz, "vkDestroyDevice", (void *)hook_vkDestroyDevice, (void **)&real_vkDestroyDevice, 0);
+    hook_fz_slot(fz, "vkGetDeviceProcAddr", (void *)hook_vkGetDeviceProcAddr, (void **)&real_vkGetDeviceProcAddr, 0);
+    hook_fz_slot(fz, "vkCreateRenderPass", (void *)hook_vkCreateRenderPass, (void **)&real_vkCreateRenderPass, 0);
+    hook_fz_slot(fz, "vkCmdPipelineBarrier", (void *)hook_vkCmdPipelineBarrier, (void **)&real_vkCmdPipelineBarrier, 0);
+    hook_fz_slot(fz, "vkCreateSwapchainKHR", (void *)hook_vkCreateSwapchainKHR, (void **)&real_vkCreateSwapchainKHR, 0);
+    hook_fz_slot(fz, "vkDestroySwapchainKHR", (void *)hook_vkDestroySwapchainKHR, (void **)&real_vkDestroySwapchainKHR, 0);
+    hook_fz_slot(fz, "vkGetSwapchainImagesKHR", (void *)hook_vkGetSwapchainImagesKHR, (void **)&real_vkGetSwapchainImagesKHR, 0);
+    hook_fz_slot(fz, "vkAcquireNextImageKHR", (void *)hook_vkAcquireNextImageKHR, (void **)&real_vkAcquireNextImageKHR, 0);
+    hook_fz_slot(fz, "vkQueuePresentKHR", (void *)hook_vkQueuePresentKHR, (void **)&real_vkQueuePresentKHR, 0);
 
     g_hooks_installed = 1;
     LOGI("Installed libfzvulkan .bss hooks for AMD FSR 1.0 + Vulkan Frame Generation");

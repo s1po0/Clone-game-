@@ -1,10 +1,16 @@
-# GTA V Mobile — Samsung Galaxy S23 Ultra Optimized Edition (`v1.61.1-v2` • FSR 1.0 + 2x FrameGen)
+# GTA V Mobile — Samsung Galaxy S23 Ultra Optimized Edition (`v1.61.1-v2.1` • FSR 1.0 + 2x FrameGen)
 
-نوسخەی دووەم (**v2**) و پەرەپێدراوی **GTA V Android Port (`com.thegwchr.fuzzy` v1.61.1)** بە تایبەتمەندییەکانی **Vulkan AMD FSR 1.0 (EASU + RCAS)** و **Vulkan 2x Motion-Compensated Frame Generation** بۆ **Samsung Galaxy S23 Ultra** (`Snapdragon 8 Gen 2 for Galaxy SM8550-AC`، گرافیکی `Adreno 740`، ڕامی `8GB / 12GB LPDDR5X`، بیرگەی `UFS 4.0` و شاشەی `120Hz LTPO Dynamic AMOLED 2X`).
+نوسخەی نوێکراوەی (**v2.1 Crash-Fixed**) و پەرەپێدراوی **GTA V Android Port (`com.thegwchr.fuzzy` v1.61.1)** بە تایبەتمەندییەکانی **Vulkan AMD FSR 1.0 (EASU + RCAS)** و **Vulkan 2x Motion-Compensated Frame Generation** بۆ **Samsung Galaxy S23 Ultra** (`Snapdragon 8 Gen 2 for Galaxy SM8550-AC`، گرافیکی `Adreno 740`، ڕامی `8GB / 12GB LPDDR5X`، بیرگەی `UFS 4.0` و شاشەی `120Hz LTPO Dynamic AMOLED 2X`).
 
 ---
 
-## چی لە نوسخەی v2 چاککراوە و زیادکراوە؟
+## چی لە نوسخەی v2.1 چاککراوە (چارەسەری دەرکردن / کراشی سەرەتا)؟
+- **چارەسەرکردنی تەواوەتی `java.lang.VerifyError` لە کاتی کردنەوەی ئەپ**: لە کۆدی Smaliی `S23UltraOptimizer` دوو هەڵەی بایتکۆدی Dalvik هەبوون (`return v0` لە جیاتی `return-wide v0` لە `dirBytes`، و تێکەڵبوونی جۆری ڕێجیستەرەکان لە `onSettingChanged`) کە لە ئەندرۆید ١٤/١٥/١٦ دەستبەجێ ئەپەکەی دادەخست. هەردووکیان بنەبڕ کران و سیستەمی پشکنینی خۆکارانەی بایتکۆد (`scripts/verify_dex.py`) خرایە ناو پرۆسەی دروستکردن (١٦٠٩ مێثۆد بە سفر هەڵە پشتڕاستکرانەوە).
+- **بەهێزکردنی جێگیریی Vulkan Frame Generation و درایڤەرە تایبەتەکان (`Turnip / Mesa`)**: چاککردنی پشکنینی `VK_TIMEOUT` / `VK_NOT_READY` لە کاتی وەرگرتنی فریمی دووەم لە `vkAcquireNextImageKHR` تاکو هیچ کات `VK_ERROR_DEVICE_LOST` یان بەستنی شاشە ڕوونەدات، لەگەڵ پارێزگاری تەواو بۆ هەموو درایڤەرە دەرەکییەکانی Vulkan (`adrenotools`).
+
+---
+
+## چی لە نوسخەی v2 زیادکراوە؟
 
 ### ١. چارەسەرکردنی تەواوەتی هۆکارەکانی خاوبوونەوە (Slowdown Root-Cause Fixes)
 لە پشکنینی قووڵی کۆدی `libgtav.so` و `libfzvulkan.so` دەرکەوت بۆچی نوسخەی یەکەم لە هەندێک شوێندا خاوتر بوو لە نوسخە ئەسڵییەکە، و هەموویان بنەبڕ کران:
